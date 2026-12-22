@@ -1,0 +1,12 @@
+S 04:53:33 used=1140 avail=14842 swap=376 disk_used=79299 disk_free=68498 max_used=15335 max_swap=3071 max_disk=79299 psi_full10=0.00 | ferryx_lib-3ebd=325
+J 2026-12-22T04:54:02+00:00 runnervmee2he powershell[67975]: (7.6.11:1:80) [Perftrack_ConsoleStartupStart:PowershellConsoleStartup.WinStart.Informational] PowerShell console is starting up
+J 2026-12-22T04:54:02+00:00 runnervmee2he powershell[67975]: (7.6.11:B:80) [NamedPipeIPC_ServerListenerStarted:NamedPipe.Open.Informational] PowerShell has started an IPC listening thread on process: 67975 in AppDomain: None.
+J 2026-12-22T04:54:02+00:00 runnervmee2he powershell[67975]: (7.6.11:1:80) [Perftrack_ConsoleStartupStop:PowershellConsoleStartup.WinStop.Informational] PowerShell console is ready for user input
+S 04:54:03 used=1168 avail=14814 swap=376 disk_used=78462 disk_free=69334 max_used=15335 max_swap=3071 max_disk=79299 psi_full10=0.00 | ferryx_lib-3ebd=350
+J 2026-12-22T04:54:16+00:00 runnervmee2he powershell[77038]: (7.6.11:1:80) [Perftrack_ConsoleStartupStart:PowershellConsoleStartup.WinStart.Informational] PowerShell console is starting up
+J 2026-12-22T04:54:16+00:00 runnervmee2he powershell[77038]: (7.6.11:C:80) [NamedPipeIPC_ServerListenerStarted:NamedPipe.Open.Informational] PowerShell has started an IPC listening thread on process: 77038 in AppDomain: None.
+J 2026-12-22T04:54:16+00:00 runnervmee2he powershell[77038]: (7.6.11:1:80) [Perftrack_ConsoleStartupStop:PowershellConsoleStartup.WinStop.Informational] PowerShell console is ready for user input
+J 2026-12-22T04:54:23+00:00 runnervmee2he powershell[77611]: (7.6.11:1:80) [Perftrack_ConsoleStartupStart:PowershellConsoleStartup.WinStart.Informational] PowerShell console is starting up
+J 2026-12-22T04:54:23+00:00 runnervmee2he powershell[77611]: (7.6.11:C:80) [NamedPipeIPC_ServerListenerStarted:NamedPipe.Open.Informational] PowerShell has started an IPC listening thread on process: 77611 in AppDomain: None.
+J 2026-12-22T04:54:23+00:00 runnervmee2he powershell[77611]: (7.6.11:1:80) [Perftrack_ConsoleStartupStop:PowershellConsoleStartup.WinStop.Informational] PowerShell console is ready for user input
+J 2026-12-22T04:54:24+00:00 runnervmee2he powershell[77611]: (7.6.11:C:80) [NamedPipeIPC_ServerListenerError:NamedPipe.Exception.Error] An error has occurred in PowerShell IPC listening thread on process: 77611 in AppDomain: None.  Error Message: Operation canceled.
