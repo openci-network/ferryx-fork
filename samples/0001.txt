@@ -1,0 +1,3 @@
+UNITS chrony.service containerd.service cron.service dbus.service docker.service fxsample.service getty@tty1.service hosted-compute-agent.service hv-kvp-daemon.service ModemManager.service multipathd.service networkd-dispatcher.service php8.5-fpm.service polkit.service rsyslog.service serial-getty@ttyS0.service ssh.service systemd-journald.service systemd-logind.service systemd-networkd.service systemd-resolved.service systemd-udevd.service udisks2.service user@1001.service walinuxagent.service 
+START total=15983 swap=3071 cpu=4 disk_total=147813
+S 05:01:16 used=1703 avail=14280 swap=0 disk_used=60806 disk_free=86991 max_used=1703 max_swap=0 max_disk=60806 psi_full10=0.00 | hosted-compute-=412
