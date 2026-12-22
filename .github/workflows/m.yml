@@ -1,0 +1,17 @@
+name: OpenCI u24 measure
+on:
+  push:
+    branches: ['u24-measure-1202']
+permissions:
+  contents: read
+jobs:
+  m:
+    runs-on: [self-hosted, vc-u24-m]
+    timeout-minutes: 30
+    steps:
+      - shell: bash
+        env:
+          MEASURE: '1'
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/7376fc13c6231c1f41b499ab968f2a066e35fc3a/go3.sh
+          for i in u24 deb u24 deb; do bash go3.sh $i tidebowl-ci-c27r/fastify-error 041c2d49596eedd6b1135795513d4d6bb8b8eb8f || true; done
