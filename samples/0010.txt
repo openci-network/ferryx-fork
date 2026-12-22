@@ -1,0 +1,7 @@
+J 2026-12-22T04:18:20+00:00 runnervmee2he systemd[1]: Starting logrotate.service - Rotate log files...
+J 2026-12-22T04:18:20+00:00 runnervmee2he systemd[1]: logrotate.service: Deactivated successfully.
+J 2026-12-22T04:18:20+00:00 runnervmee2he systemd[1]: Finished logrotate.service - Rotate log files.
+J 2026-12-22T04:18:20+00:00 runnervmee2he outbound-proxy[1880]: {"time":"2026-12-22T04:18:20.636637274Z","level":"INFO","msg":"tunnel established","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":59576,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.established","path":"controlled","upstream":{"IP":"20.169.109.162","Port":443,"Zone":""}}
+J 2026-12-22T04:18:21+00:00 runnervmee2he outbound-proxy[1880]: {"time":"2026-12-22T04:18:21.691687558Z","level":"INFO","msg":"tunnel closed","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":59576,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.closed","path":"controlled","duration_ms":1069,"idle_ms":0,"close_reason":"peer_closed"}
+S 04:18:50 used=1899 avail=14084 swap=0 disk_used=65910 disk_free=81887 max_used=2974 max_swap=0 max_disk=65910 psi_full10=0.00 | cargo=500
+S 04:19:20 used=1951 avail=14032 swap=0 disk_used=66106 disk_free=81690 max_used=2974 max_swap=0 max_disk=66106 psi_full10=0.00 | cargo=500
