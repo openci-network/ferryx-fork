@@ -1,0 +1,2 @@
+S 05:27:47 used=1623 avail=14360 swap=0 disk_used=68250 disk_free=79546 max_used=9047 max_swap=0 max_disk=68250 psi_full10=0.00 | rustc:icu_properties=275 cargo=229
+S 05:28:17 used=1786 avail=14197 swap=0 disk_used=68432 disk_free=79364 max_used=9047 max_swap=0 max_disk=68432 psi_full10=0.00 | rustc:glib=478 cargo=229
