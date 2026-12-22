@@ -1,0 +1,2 @@
+S 05:04:46 used=2248 avail=13735 swap=0 disk_used=64989 disk_free=82808 max_used=5360 max_swap=0 max_disk=64989 psi_full10=0.00 | cargo=622 hosted-compute-=383
+S 05:05:16 used=1713 avail=14270 swap=0 disk_used=65002 disk_free=82795 max_used=5360 max_swap=0 max_disk=65002 psi_full10=0.00 | cargo=622
