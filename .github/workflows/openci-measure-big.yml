@@ -13,6 +13,7 @@ jobs:
     env:
       CMAKE_POLICY_VERSION_MINIMUM: '3.5'
       CARGO_BUILD_JOBS: '4'
+      DEBIAN_FRONTEND: noninteractive
       NO_PROXY: localhost,127.0.0.1,::1
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: '0'
@@ -22,7 +23,7 @@ jobs:
         run: |
           echo 'no_proxy=localhost,127.0.0.1,::1' >> "$GITHUB_ENV"
           cat /etc/os-release | head -3; nproc; free -m; df -h /
-          sudo -n --preserve-env=http_proxy,https_proxy,HTTP_PROXY,HTTPS_PROXY,DEBIAN_FRONTEND sh -c 'apt-get update -q && apt-get install -y -q --no-install-recommends git unzip xz-utils curl ca-certificates python3'
+          sudo -n --preserve-env=http_proxy,https_proxy,HTTP_PROXY,HTTPS_PROXY,DEBIAN_FRONTEND sh -c 'apt-get update -q && apt-get install -y -q -o Dpkg::Options::=--force-confold --no-install-recommends git unzip xz-utils curl ca-certificates python3'
       - uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -53,7 +54,7 @@ jobs:
       - name: Install Linux system dependencies
         run: |
           sudo -n --preserve-env=http_proxy,https_proxy,HTTP_PROXY,HTTPS_PROXY,DEBIAN_FRONTEND apt-get update -q
-          sudo -n --preserve-env=http_proxy,https_proxy,HTTP_PROXY,HTTPS_PROXY,DEBIAN_FRONTEND apt-get install -y -q --no-install-recommends \
+          sudo -n --preserve-env=http_proxy,https_proxy,HTTP_PROXY,HTTPS_PROXY,DEBIAN_FRONTEND apt-get install -y -q -o Dpkg::Options::=--force-confold --no-install-recommends \
             libwebkit2gtk-4.1-dev \
             build-essential \
             curl \
