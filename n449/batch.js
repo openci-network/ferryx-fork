@@ -1,0 +1,3709 @@
+// @bun
+// runner/src/batch-job.ts
+import { chmodSync as chmodSync2, mkdtempSync as mkdtempSync2, readdirSync as readdirSync4, rmSync as rmSync2, statSync as statSync3 } from "fs";
+import { join as join7 } from "path";
+
+// runner/src/command.ts
+import { readFileSync as readFileSync2, statSync as statSync2 } from "fs";
+import { join as join2 } from "path";
+
+// runner/src/install-scripts.ts
+var sq = (text) => `'${text.replaceAll("'", `'\\''`)}'`;
+var TOOL_DIR = "/opt/openci/tools";
+var SHELL_HELPERS = `openci_note() { echo "[openci] note: $*"; }
+# The path of an installed program. Launchers are told apart by file, not by path text: PATH may spell their directory in any way.
+openci_installed() {
+  local found launcher
+  while IFS= read -r found && [ -n "$found" ]; do
+    for launcher in ${TOOL_DIR}/*; do [ "$found" -ef "$launcher" ] && continue 2; done
+    printf '%s\\n' "$found"; return 0
+  done <<<"$(type -aP "$1")"
+  return 1
+}
+openci_need() {
+  local cmd=$1 pkgs; shift; pkgs=("$@"); [ \${#pkgs[@]} -gt 0 ] || pkgs=("$cmd")
+  openci_installed "$cmd" >/dev/null && return 0
+  echo "[openci] installing \${pkgs[*]}"
+  apt-get update -qq && apt-get install -y -qq --no-install-recommends "\${pkgs[@]}" >/dev/null
+}`;
+var SAFE_WORD = /^[A-Za-z0-9._-]+$/;
+function rustupInstall({ toolchain = "stable", components = [], targets = [] } = {}) {
+  const args = [
+    "-y",
+    "--profile minimal",
+    `--default-toolchain ${sq(SAFE_WORD.test(toolchain) ? toolchain : "stable")}`,
+    ...components.filter((c) => SAFE_WORD.test(c)).map((c) => `-c ${sq(c)}`),
+    ...targets.filter((t) => SAFE_WORD.test(t)).map((t) => `-t ${sq(t)}`)
+  ];
+  return [
+    "openci_need curl",
+    "openci_need cc gcc libc6-dev",
+    "openci_need g++",
+    "openci_need pkg-config",
+    "openci_need make",
+    `curl --proto '=https' -sSf https://sh.rustup.rs | RUSTUP_INIT_SKIP_PATH_CHECK=yes sh -s -- ${args.join(" ")} >/dev/null`,
+    'export PATH="$HOME/.cargo/bin:$PATH"',
+    "{ rustup show active-toolchain >/dev/null 2>&1 || rustup toolchain install; }"
+  ].join(" && ");
+}
+var BINSTALL_INSTALL = "openci_need curl && { command -v cargo-binstall >/dev/null 2>&1 || curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash >&2; }";
+var UV_INSTALL = 'openci_need curl && curl -LsSf https://astral.sh/uv/install.sh | sh && export PATH="$HOME/.local/bin:$PATH"';
+var DENO_INSTALL = 'openci_need curl && openci_need unzip && curl -fsSL https://deno.land/install.sh | sh && export PATH="$HOME/.deno/bin:$PATH"';
+var TOOL_HELPERS = String.raw`# openci_checkout <submodules: false|true|recursive> <fetch-depth, 0 = full history>
+# /work arrives as an archive: fetch its commit so history and submodules work, or fall back to a one-commit repository.
+# Files already in /work are never overwritten. The one commit also holds the tracked files that .gitignore matches (-f). Without a
+# repository the step goes on: only a step that uses git can fail.
+openci_checkout() {
+  openci_need git git ca-certificates || { echo "[openci] note: git could not be installed; continuing without a git repository" >&2; return 0; }
+  git config --global --get-all safe.directory 2>/dev/null | grep -qxF "*" || git config --global --add safe.directory "*"
+  if [ ! -d /work/.git ]; then
+    local depth=(--depth "$2"); [ "$2" != 0 ] || depth=()
+    if git -C /work init -q && git -C /work fetch -q "${"$"}{depth[@]}" "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA" && git -C /work reset -q FETCH_HEAD; then
+      git -C /work remote add origin "https://github.com/$GITHUB_REPOSITORY"
+    else
+      echo "[openci] note: the commit could not be fetched; continuing with a one-commit repository" >&2
+      git -C /work add -A -f && git -C /work -c user.name=openci -c user.email=runner@openci.network commit -q --no-verify --allow-empty -m "OpenCI checkout of $GITHUB_SHA" ||
+        { echo "[openci] note: the git repository could not be created; continuing without it" >&2; return 0; }
+    fi
+  fi
+  case "$1" in
+    true) git -C /work submodule update --init --depth 1 >&2 ;;
+    recursive) git -C /work submodule update --init --recursive --depth 1 >&2 ;;
+  esac
+}
+# openci_zig [version]: a ziglang.org release, by default the minimum_zig_version of ./build.zig.zon, else the latest stable one.
+openci_zig() {
+  local want=$1 found index version url sum mirror
+  openci_need curl curl ca-certificates && openci_need xz xz-utils || return
+  [ -n "$want" ] || want=$(sed -nE 's/.*minimum_zig_version *= *"([^"]+)".*/\1/p' build.zig.zon 2>/dev/null | head -n1)
+  index=$(curl -fsSL --retry 3 https://ziglang.org/download/index.json) || { echo "[openci] the ziglang.org release list could not be fetched" >&2; return 1; }
+  found=$(printf '%s' "$index" | WANT="$want" /opt/bun/bin/bun -e '
+    const index = Object.entries(await Bun.stdin.json()), want = process.env.WANT;
+    const pick = want && want !== "latest" ? index.find(([name, release]) => name === want || release.version === want) : index.find(([name]) => name !== "master");
+    const build = pick?.[1]["x86_64-linux"];
+    if (build) console.log(pick[1].version ?? pick[0], build.tarball, build.shasum);') || { echo "[openci] the ziglang.org release list could not be read" >&2; return 1; }
+  [ -n "$found" ] || { echo "[openci] zig $want is not a release listed on ziglang.org" >&2; return 1; }
+  read -r version url sum <<<"$found"
+  # ziglang.org is slow and asks CI to use its community mirrors; the checksum of ziglang.org's own index decides what is accepted.
+  for mirror in $(curl -fsSL --max-time 20 https://ziglang.org/download/community-mirrors.txt | shuf -n 4) "${"$"}{url%/*}"; do
+    if ! curl -fsSL --connect-timeout 10 --speed-limit 200000 --speed-time 15 -o /tmp/openci-zig.tar.xz "$mirror/${"$"}{url##*/}?source=openci"; then
+      echo "[openci] zig $version could not be downloaded from $mirror" >&2
+      rm -f /tmp/openci-zig.tar.xz
+      continue
+    fi
+    if echo "$sum  /tmp/openci-zig.tar.xz" | sha256sum --check --status; then break; fi
+    echo "[openci] zig $version from $mirror did not match the sha256 from ziglang.org" >&2
+    rm -f /tmp/openci-zig.tar.xz
+  done
+  [ -f /tmp/openci-zig.tar.xz ] || { echo "[openci] zig $version could not be downloaded" >&2; return 1; }
+  mkdir -p "/usr/local/lib/zig-$version" && tar -xJf /tmp/openci-zig.tar.xz --no-same-owner --strip-components=1 -C "/usr/local/lib/zig-$version" || return
+  rm -f /tmp/openci-zig.tar.xz
+  ln -sfn "/usr/local/lib/zig-$version/zig" /usr/local/bin/zig
+}`;
+var TOOL_PACKAGES = {
+  "7z": "p7zip-full",
+  "c++": "g++",
+  cc: "gcc libc6-dev",
+  clang: "clang",
+  "clang++": "clang",
+  cmake: "cmake",
+  curl: "curl ca-certificates",
+  file: "file",
+  "g++": "g++",
+  gcc: "gcc libc6-dev",
+  git: "git ca-certificates",
+  jq: "jq",
+  "ld.lld": "lld",
+  lld: "lld",
+  make: "make",
+  ninja: "ninja-build",
+  "pkg-config": "pkg-config",
+  rsync: "rsync",
+  unzip: "unzip",
+  wget: "wget ca-certificates",
+  xz: "xz-utils",
+  zip: "zip",
+  zstd: "zstd"
+};
+var RUST_TOOLS = ["cargo", "cargo-clippy", "cargo-fmt", "clippy-driver", "rustc", "rustfmt", "rustup"];
+var TOOL_LAUNCHERS = [...Object.keys(TOOL_PACKAGES), ...RUST_TOOLS, "zig"];
+var TOOL_LAUNCHER = `#!/bin/bash -p
+${SHELL_HELPERS}
+${TOOL_HELPERS}
+tool=\${0##*/}
+install() {
+  echo "[openci] $tool is not installed yet; installing it"
+  case "$tool" in
+    ${RUST_TOOLS.join("|")}) ${rustupInstall()} ;;
+    zig) openci_zig ;;
+${Object.entries(TOOL_PACKAGES).map(([name, packages]) => `    ${name}) openci_need ${name} ${packages} ;;`).join(`
+`)}
+  esac
+}
+if ! openci_installed "$tool" >/dev/null; then
+  case " $OPENCI_INSTALLING " in *" $tool "*) echo "[openci] $tool was called by its own installer" >&2; exit 127 ;; esac
+  (
+    if [ -z "$OPENCI_INSTALLING" ]; then exec 9>/tmp/.openci-tools.lock; flock 9; fi
+    export OPENCI_INSTALLING="$OPENCI_INSTALLING $tool"
+    unset BASH_ENV
+    openci_installed "$tool" >/dev/null || { install && { [ "$tool" != git ] || openci_checkout false 1; }; }
+  ) >&2 </dev/null
+fi
+path=$(openci_installed "$tool") || { echo "[openci] $tool could not be installed" >&2; exit 127; }
+exec "$path" "$@"
+`;
+
+// runner/src/detect-command.ts
+var MAX_TEXT_BYTES = 256 * 1024;
+var NPM_DEFAULT_TEST = /^echo\s+["']?Error: no test specified/i;
+var BUN_TEST_FILE = /(\.|_)(test|spec)\.[cm]?[jt]sx?$/;
+var PYTHON_TEST_FILE = /(^|\/)(test_[^/]*|[^/]*_test)\.py$/;
+var VENDORED = /(^|\/)(node_modules|\.venv|venv|site-packages)\//;
+var MAKE_TEST_TARGET = /^test[ \t]*:(?!=)/m;
+var script = (what, ...lines) => ["set -eo pipefail", SHELL_HELPERS, `echo ${sq(`[openci] auto-detected ${what}`)}`, ...lines, ""].join(`
+`);
+function packageTestScript(read) {
+  const text = read("package.json", MAX_TEXT_BYTES);
+  if (text === null)
+    return null;
+  try {
+    const test = JSON.parse(text)?.scripts?.test;
+    return typeof test === "string" && test.trim() !== "" && !NPM_DEFAULT_TEST.test(test.trim()) ? test : null;
+  } catch {
+    return null;
+  }
+}
+var PYTHON_TESTS = `python3 -m venv /root/venv
+. /root/venv/bin/activate
+pip install -q pytest
+if [ -f pyproject.toml ] || [ -f setup.py ] || [ -f setup.cfg ]; then
+  pip install -q -e '.[test]' || pip install -q -e '.[tests]' || pip install -q -e . || echo '[openci] note: installing the project failed, running the tests anyway'
+fi
+for f in requirements*.txt; do
+  if [ -f "$f" ]; then pip install -q -r "$f" || echo "[openci] note: pip install -r $f failed"; fi
+done
+python -m pytest -q`;
+function jvmTests(has) {
+  const jdk = "openci_need javac default-jdk-headless";
+  if (!has("build.gradle") && !has("build.gradle.kts"))
+    return { what: "pom.xml: mvn test", lines: [jdk, "openci_need mvn maven", "mvn -B test"] };
+  if (has("gradlew"))
+    return { what: "Gradle wrapper: gradlew test", lines: [jdk, "bash ./gradlew test --no-daemon"] };
+  return { what: "build.gradle: gradle test", lines: [jdk, "openci_need gradle gradle", "gradle test --no-daemon"] };
+}
+function detectCommand(files, read) {
+  const paths = files.map(({ path }) => path);
+  const has = (path) => paths.includes(path);
+  const hasMatching = (pattern) => paths.some((path) => pattern.test(path) && !VENDORED.test(path));
+  if (has("package.json")) {
+    const test = packageTestScript(read);
+    if (has("bun.lock") || has("bun.lockb")) {
+      if (test !== null)
+        return { kind: "bun", script: script("package.json test script with bun", "bun install", "bun run test") };
+      if (hasMatching(BUN_TEST_FILE))
+        return { kind: "bun", script: script("bun test files", "bun install", "bun test") };
+    } else if (test !== null) {
+      return { kind: "node", script: script("package.json test script with npm", "(npm ci || npm install)", "npm test") };
+    }
+  }
+  if (hasMatching(PYTHON_TEST_FILE))
+    return { kind: "python", script: script("python tests: pytest in a virtualenv", PYTHON_TESTS) };
+  if (has("Cargo.toml")) {
+    const test = has("Cargo.lock") ? "cargo test --locked || cargo test" : "cargo test";
+    return { kind: "rust", script: script("Cargo.toml: cargo test", `${rustupInstall()} || exit $?`, test) };
+  }
+  if (has("build.gradle") || has("build.gradle.kts") || has("pom.xml")) {
+    const { what, lines } = jvmTests(has);
+    return { kind: "jvm", script: script(what, ...lines) };
+  }
+  const makefile = ["Makefile", "makefile", "GNUmakefile"].find(has);
+  if (makefile && MAKE_TEST_TARGET.test(read(makefile, MAX_TEXT_BYTES) ?? ""))
+    return { kind: "make", script: script(`${makefile} test target: make test`, "openci_need make", "make test") };
+  if (has("deno.json") || has("deno.jsonc"))
+    return { kind: "deno", script: script("deno.json: deno test", `${DENO_INSTALL} || exit $?`, "deno test -A") };
+  return null;
+}
+
+// runner/src/tree.ts
+import { readdirSync, readFileSync, statSync } from "fs";
+import { join } from "path";
+function readTreeText(root, path, maxBytes) {
+  const file = join(root, path);
+  return statSync(file).size > maxBytes ? null : readFileSync(file, "utf8");
+}
+function listTree(root, dir = "") {
+  const files = [];
+  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+    const path = dir === "" ? entry.name : `${dir}/${entry.name}`;
+    if (entry.isSymbolicLink()) {
+      try {
+        const target = statSync(join(root, path), { throwIfNoEntry: false });
+        if (target?.isFile())
+          files.push({ path, executable: (target.mode & 73) !== 0 });
+      } catch {}
+      continue;
+    }
+    if (entry.isDirectory())
+      files.push(...listTree(root, path));
+    else
+      files.push({ path, executable: (statSync(join(root, path)).mode & 73) !== 0 });
+  }
+  return files;
+}
+
+// runner/src/workflow.ts
+import { posix } from "path";
+
+// runner/src/expression.ts
+class ExpressionError extends Error {
+}
+var UNKNOWN = /* @__PURE__ */ Symbol("unknown");
+var TEMPLATE = /\$\{\{([\s\S]*?)\}\}/g;
+var SECRET_REFERENCE = /\bsecrets\b|\bgithub\.token\b/;
+var OPERATORS = ["==", "!=", "<=", ">=", "&&", "||", "<", ">", "!", "(", ")", "[", "]", ",", ".", "*"];
+var KEYWORDS = { true: true, false: false, null: null };
+var referencesSecrets = (text) => [...text.matchAll(TEMPLATE)].some((match) => SECRET_REFERENCE.test(match[1]));
+var stringify = (value) => value === null || value === UNKNOWN ? "" : String(value);
+function tokenize(source) {
+  const tokens = [];
+  for (let i = 0;i < source.length; ) {
+    const rest = source.slice(i);
+    const ch = rest[0];
+    if (/\s/.test(ch)) {
+      i++;
+      continue;
+    }
+    if (ch === "'") {
+      let end = 1;
+      for (;end < rest.length; end++) {
+        if (rest[end] === "'") {
+          if (rest[end + 1] === "'")
+            end++;
+          else
+            break;
+        }
+      }
+      if (end >= rest.length)
+        throw new ExpressionError("unterminated string");
+      tokens.push(rest.slice(0, end + 1));
+      i += end + 1;
+      continue;
+    }
+    const word = /^(?:-?\d+(?:\.\d+)?|[A-Za-z_][A-Za-z0-9_-]*)/.exec(rest);
+    if (word) {
+      tokens.push(word[0]);
+      i += word[0].length;
+      continue;
+    }
+    const op = OPERATORS.find((candidate) => rest.startsWith(candidate));
+    if (!op)
+      throw new ExpressionError(`unexpected character ${ch}`);
+    tokens.push(op);
+    i += op.length;
+  }
+  return tokens;
+}
+
+class ExpressionParser {
+  tokens;
+  pos = 0;
+  constructor(tokens) {
+    this.tokens = tokens;
+  }
+  parse() {
+    const node = this.binary(0);
+    if (this.pos < this.tokens.length)
+      throw new ExpressionError(`unexpected token ${this.tokens[this.pos]}`);
+    return node;
+  }
+  static LEVELS = [["||"], ["&&"], ["==", "!="], ["<", "<=", ">", ">="]];
+  binary(level) {
+    if (level >= ExpressionParser.LEVELS.length)
+      return this.unary();
+    let left = this.binary(level + 1);
+    for (;; ) {
+      const op = this.tokens[this.pos];
+      if (op === undefined || !ExpressionParser.LEVELS[level].includes(op))
+        return left;
+      this.pos++;
+      left = { kind: "binary", op, left, right: this.binary(level + 1) };
+    }
+  }
+  unary() {
+    if (this.tokens[this.pos] === "!") {
+      this.pos++;
+      return { kind: "not", operand: this.unary() };
+    }
+    return this.primary();
+  }
+  expect(token) {
+    if (this.tokens[this.pos++] !== token)
+      throw new ExpressionError(`expected ${token}`);
+  }
+  primary() {
+    const token = this.tokens[this.pos++];
+    if (token === undefined)
+      throw new ExpressionError("unexpected end");
+    if (token === "(") {
+      const inner = this.binary(0);
+      this.expect(")");
+      return inner;
+    }
+    if (token.startsWith("'"))
+      return { kind: "literal", value: token.slice(1, -1).replaceAll("''", "'") };
+    if (/^-?\d/.test(token))
+      return { kind: "literal", value: Number(token) };
+    if (!/^[A-Za-z_]/.test(token))
+      throw new ExpressionError(`unexpected token ${token}`);
+    if (token in KEYWORDS)
+      return { kind: "literal", value: KEYWORDS[token] };
+    if (this.tokens[this.pos] === "(") {
+      this.pos++;
+      const args = [];
+      while (this.tokens[this.pos] !== ")") {
+        args.push(this.binary(0));
+        if (this.tokens[this.pos] === ",")
+          this.pos++;
+        else if (this.tokens[this.pos] !== ")")
+          throw new ExpressionError("expected , or )");
+      }
+      this.pos++;
+      return { kind: "call", name: token.toLowerCase(), args };
+    }
+    const path = [token];
+    for (;; ) {
+      const next = this.tokens[this.pos];
+      if (next === ".") {
+        this.pos++;
+        const part = this.tokens[this.pos++];
+        if (part === "*")
+          path.push({ kind: "literal", value: UNKNOWN });
+        else if (part !== undefined && /^[A-Za-z_0-9]/.test(part))
+          path.push(part);
+        else
+          throw new ExpressionError("bad property name");
+      } else if (next === "[") {
+        this.pos++;
+        path.push(this.binary(0));
+        this.expect("]");
+      } else
+        return { kind: "context", path };
+    }
+  }
+}
+var truthy = (value) => !(value === null || value === false || value === "" || value === 0 || Number.isNaN(value));
+var looseText = (value) => (value === null ? "" : String(value)).toLowerCase();
+function compare(op, left, right) {
+  if (op === "==")
+    return looseText(left) === looseText(right);
+  if (op === "!=")
+    return looseText(left) !== looseText(right);
+  const a = Number(left);
+  const b = Number(right);
+  return op === "<" ? a < b : op === "<=" ? a <= b : op === ">" ? a > b : a >= b;
+}
+function call(name, args) {
+  switch (name) {
+    case "success":
+    case "always":
+      return true;
+    case "cancelled":
+    case "failure":
+      return false;
+    case "contains":
+    case "startswith":
+    case "endswith": {
+      const [haystack, needle] = args;
+      if (haystack === undefined || needle === undefined || haystack === UNKNOWN || needle === UNKNOWN)
+        return UNKNOWN;
+      const text = looseText(haystack);
+      const part = looseText(needle);
+      return name === "contains" ? text.includes(part) : name === "startswith" ? text.startsWith(part) : text.endsWith(part);
+    }
+    default:
+      return UNKNOWN;
+  }
+}
+function run(node, lookup) {
+  switch (node.kind) {
+    case "literal":
+      return node.value;
+    case "context": {
+      const path = [];
+      for (const part of node.path) {
+        const resolved = typeof part === "string" ? part : run(part, lookup);
+        if (resolved === UNKNOWN || resolved === null)
+          return UNKNOWN;
+        path.push(String(resolved));
+      }
+      return lookup(path);
+    }
+    case "not": {
+      const operand = run(node.operand, lookup);
+      return operand === UNKNOWN ? UNKNOWN : !truthy(operand);
+    }
+    case "call":
+      return call(node.name, node.args.map((arg) => run(arg, lookup)));
+    case "binary": {
+      const left = run(node.left, lookup);
+      if (node.op === "&&" || node.op === "||") {
+        if (left === UNKNOWN)
+          return UNKNOWN;
+        return truthy(left) === (node.op === "&&") ? run(node.right, lookup) : left;
+      }
+      const right = run(node.right, lookup);
+      return left === UNKNOWN || right === UNKNOWN ? UNKNOWN : compare(node.op, left, right);
+    }
+  }
+}
+var evaluate = (source, lookup) => run(new ExpressionParser(tokenize(source)).parse(), lookup);
+var interpolate = (text, lookup) => text.replace(TEMPLATE, (_all, source) => {
+  try {
+    return stringify(evaluate(source, lookup));
+  } catch {
+    return "";
+  }
+});
+function condition(value, lookup) {
+  if (typeof value === "boolean")
+    return value;
+  try {
+    const result = evaluate(value.replace(TEMPLATE, (_all, source) => `(${source})`), lookup);
+    return result === UNKNOWN ? null : truthy(result);
+  } catch {
+    return null;
+  }
+}
+var conditionReferencesSecrets = (value) => SECRET_REFERENCE.test(value);
+
+// runner/src/yaml.ts
+class YamlError extends Error {
+}
+var MAX_DEPTH = 64;
+var ESCAPES = { "0": "\x00", a: "\x07", b: "\b", t: "\t", "\t": "\t", n: `
+`, v: "\v", f: "\f", r: "\r", e: "\x1B", " ": " ", '"': '"', "/": "/", "\\": "\\", N: "\x85", _: "\xA0", L: "\u2028", P: "\u2029" };
+var HEX_ESCAPES = { x: 2, u: 4, U: 8 };
+var NO_START = new Set([..."[]{}&*!|>'\"%@`,#"]);
+var leadingSpaces = (raw) => raw.length - raw.replace(/^ +/, "").length;
+var isBlank = (raw) => raw.trim() === "";
+var isCommentOnly = (raw) => raw.trimStart().startsWith("#");
+var isSeqLine = (text) => text === "-" || text.startsWith("- ") || text.startsWith("-\t");
+var resolvePlain = (text) => {
+  if (text === "" || text === "~" || /^(null|Null|NULL)$/.test(text))
+    return null;
+  if (/^(true|True|TRUE)$/.test(text))
+    return true;
+  if (/^(false|False|FALSE)$/.test(text))
+    return false;
+  return text;
+};
+var stripComment = (text) => {
+  const hash = /(^|\s)#/.exec(text);
+  return (hash ? text.slice(0, hash.index) : text).trim();
+};
+function quotedEnd(text, start) {
+  const quote = text[start];
+  for (let i = start + 1;i < text.length; i++) {
+    if (quote === "'" && text[i] === "'") {
+      if (text[i + 1] === "'")
+        i++;
+      else
+        return i + 1;
+    } else if (quote === '"') {
+      if (text[i] === "\\")
+        i++;
+      else if (text[i] === '"')
+        return i + 1;
+    }
+  }
+  return -1;
+}
+function foldQuoted(body) {
+  const lines = body.split(`
+`);
+  if (lines.length === 1)
+    return body;
+  let out = (lines[0] ?? "").trimEnd();
+  let blanks = 0;
+  for (const raw of lines.slice(1)) {
+    const line = raw.trim();
+    if (line === "") {
+      blanks++;
+      continue;
+    }
+    out += blanks > 0 ? `
+`.repeat(blanks) : " ";
+    out += line;
+    blanks = 0;
+  }
+  return blanks > 0 ? out + `
+`.repeat(blanks) : out;
+}
+function unescapeDouble(body) {
+  let out = "";
+  for (let i = 0;i < body.length; i++) {
+    const ch = body[i];
+    if (ch !== "\\") {
+      out += ch;
+      continue;
+    }
+    const next = body[++i] ?? "";
+    const digits = HEX_ESCAPES[next];
+    if (digits !== undefined) {
+      const hex = body.slice(i + 1, i + 1 + digits);
+      if (!new RegExp(`^[0-9a-fA-F]{${digits}}$`).test(hex))
+        throw new YamlError("bad escape in a double-quoted scalar");
+      out += String.fromCodePoint(parseInt(hex, 16));
+      i += digits;
+    } else {
+      const mapped = ESCAPES[next];
+      if (mapped === undefined)
+        throw new YamlError(`unsupported escape \\${next} in a double-quoted scalar`);
+      out += mapped;
+    }
+  }
+  return out;
+}
+var decodeQuoted = (raw) => {
+  const body = raw.slice(1, -1);
+  return raw.startsWith("'") ? foldQuoted(body.replaceAll("''", "'")) : unescapeDouble(foldQuoted(body));
+};
+var expressionEnd = (text, start) => text.indexOf("}}", start + 3);
+
+class Parser {
+  lines;
+  i = 0;
+  depth = 0;
+  constructor(text) {
+    this.lines = text.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/);
+  }
+  fail(message, idx = this.i) {
+    throw new YamlError(`${message} (line ${idx + 1})`);
+  }
+  peek() {
+    while (this.i < this.lines.length) {
+      const raw = this.lines[this.i];
+      if (isBlank(raw) || isCommentOnly(raw)) {
+        this.i++;
+        continue;
+      }
+      const indent = leadingSpaces(raw);
+      if (indent === 0 && /^(---|\.\.\.)(\s|$)/.test(raw)) {
+        if (raw.startsWith("..."))
+          return null;
+        this.fail("multiple documents are not supported");
+      }
+      if (raw[indent] === "\t")
+        this.fail("tab in indentation");
+      return { idx: this.i, indent, text: raw.slice(indent) };
+    }
+    return null;
+  }
+  parseDocument() {
+    const first = this.lines.findIndex((raw) => !isBlank(raw) && !isCommentOnly(raw));
+    if (first >= 0 && /^---(\s|$)/.test(this.lines[first])) {
+      const rest = this.lines[first].slice(3).trim();
+      if (rest !== "" && !rest.startsWith("#"))
+        this.fail("content after the document start marker", first);
+      this.i = first + 1;
+    }
+    const start = this.peek();
+    if (!start)
+      return null;
+    const value = this.parseNodeAt(start.indent, -1);
+    const rest = this.peek();
+    if (rest)
+      this.fail("unexpected content");
+    return value;
+  }
+  parseNode(parentIndent) {
+    const next = this.peek();
+    return next && next.indent > parentIndent ? this.parseNodeAt(next.indent, parentIndent) : null;
+  }
+  parseNodeAt(indent, parentIndent) {
+    if (++this.depth > MAX_DEPTH)
+      this.fail("nesting is too deep");
+    try {
+      const line = this.peek();
+      if (isSeqLine(line.text))
+        return this.parseSeq(indent);
+      if (this.splitKey(line.text))
+        return this.parseMap(indent);
+      this.i = line.idx + 1;
+      return this.parseInline(line.text, parentIndent, line.idx);
+    } finally {
+      this.depth--;
+    }
+  }
+  parseSeq(indent) {
+    const items = [];
+    for (;; ) {
+      const line = this.peek();
+      if (!line || line.indent < indent)
+        break;
+      if (line.indent > indent)
+        this.fail("bad indentation");
+      if (!isSeqLine(line.text))
+        break;
+      const after = line.text.slice(1);
+      const content = after.trimStart();
+      const col = indent + 1 + (after.length - content.length);
+      if (content === "" || content.startsWith("#")) {
+        this.i = line.idx + 1;
+        items.push(this.parseNode(indent));
+      } else if (isSeqLine(content) || this.splitKey(content)) {
+        this.lines[line.idx] = " ".repeat(col) + content;
+        items.push(this.parseNodeAt(col, indent));
+      } else {
+        this.i = line.idx + 1;
+        items.push(this.parseInline(content, indent, line.idx));
+      }
+    }
+    return items;
+  }
+  parseMap(indent) {
+    const map = Object.create(null);
+    for (;; ) {
+      const line = this.peek();
+      if (!line || line.indent < indent)
+        break;
+      if (line.indent > indent)
+        this.fail("bad indentation");
+      const entry = this.splitKey(line.text);
+      if (!entry)
+        this.fail("expected a mapping key");
+      if (entry.key in map)
+        this.fail(`duplicate key ${entry.key}`);
+      this.i = line.idx + 1;
+      map[entry.key] = this.parseMapValue(entry.rest, indent, line.idx);
+    }
+    return map;
+  }
+  parseMapValue(rest, mapIndent, idx) {
+    const text = rest.trim();
+    if (text !== "" && !text.startsWith("#"))
+      return this.parseInline(text, mapIndent, idx);
+    const next = this.peek();
+    if (next && next.indent > mapIndent)
+      return this.parseNodeAt(next.indent, mapIndent);
+    if (next && next.indent === mapIndent && isSeqLine(next.text))
+      return this.parseSeq(mapIndent);
+    return null;
+  }
+  splitKey(text) {
+    if (text.startsWith("${{"))
+      return null;
+    if (text.startsWith('"') || text.startsWith("'")) {
+      const end = quotedEnd(text, 0);
+      if (end < 0)
+        return null;
+      const after = text.slice(end);
+      const colon = /^\s*:(?:\s|$)/.exec(after);
+      return colon ? { key: decodeQuoted(text.slice(0, end)), rest: after.slice(colon[0].length) } : null;
+    }
+    const first = text[0];
+    if (NO_START.has(first) || (first === "-" || first === "?" || first === ":") && /^[-?:](\s|$)/.test(text))
+      return null;
+    for (let i = 0;i < text.length; i++) {
+      const ch = text[i];
+      if (ch === "#" && i > 0 && /\s/.test(text[i - 1]))
+        return null;
+      if (ch === ":" && (i + 1 === text.length || text[i + 1] === " " || text[i + 1] === "\t")) {
+        const key = text.slice(0, i).trimEnd();
+        return key === "" ? null : { key, rest: text.slice(i + 1) };
+      }
+    }
+    return null;
+  }
+  parseInline(text, parentIndent, idx) {
+    const first = text[0];
+    if (first === "|" || first === ">")
+      return this.parseBlockScalar(text, parentIndent, idx);
+    if (first === "[" || first === "{")
+      return this.parseFlowValue(text);
+    if (first === '"' || first === "'")
+      return this.parseQuoted(text, idx);
+    if (first === "&" || first === "*" || first === "!" || first === "%" || first === "@" || first === "`")
+      this.fail("anchors, aliases and tags are not supported", idx);
+    return this.parsePlain(text, parentIndent);
+  }
+  parsePlain(text, parentIndent) {
+    let out = stripComment(text);
+    let blanks = 0;
+    while (this.i < this.lines.length) {
+      const raw = this.lines[this.i];
+      if (isBlank(raw)) {
+        blanks++;
+        this.i++;
+        continue;
+      }
+      if (leadingSpaces(raw) <= parentIndent || isCommentOnly(raw))
+        break;
+      out += (blanks > 0 ? `
+`.repeat(blanks) : " ") + stripComment(raw);
+      blanks = 0;
+      this.i++;
+    }
+    return resolvePlain(out);
+  }
+  parseQuoted(text, idx) {
+    const quote = text[0];
+    const parts = [];
+    let chunk = text;
+    let pos = 1;
+    let escapedNewline = false;
+    for (;; ) {
+      let end = -1;
+      let i = pos;
+      if (escapedNewline) {
+        escapedNewline = false;
+        i = 1;
+      }
+      for (;i < chunk.length; ) {
+        const ch = chunk[i];
+        if (quote === "'" && ch === "'") {
+          if (chunk[i + 1] === "'")
+            i += 2;
+          else {
+            end = i + 1;
+            break;
+          }
+        } else if (quote === '"' && ch === "\\") {
+          if (i + 1 >= chunk.length) {
+            escapedNewline = true;
+            break;
+          }
+          i += 2;
+        } else if (quote === '"' && ch === '"') {
+          end = i + 1;
+          break;
+        } else
+          i++;
+      }
+      if (end >= 0) {
+        const tail = chunk.slice(end).trim();
+        if (tail !== "" && !tail.startsWith("#"))
+          this.fail("unexpected text after a quoted scalar", idx);
+        return decodeQuoted(parts.join("") + chunk.slice(0, end));
+      }
+      parts.push(chunk);
+      if (this.i >= this.lines.length)
+        this.fail("unterminated quoted scalar", idx);
+      chunk = `
+${this.lines[this.i++]}`;
+      pos = 0;
+    }
+  }
+  parseBlockScalar(header, parentIndent, idx) {
+    const match = /^([|>])(?:([+-])(\d)?|(\d)([+-])?)?\s*(?:#.*)?$/.exec(header);
+    if (!match)
+      this.fail("bad block scalar header", idx);
+    const folded = match[1] === ">";
+    const chomp = match[2] ?? match[5] ?? "";
+    const explicit = match[3] ?? match[4];
+    let blockIndent = explicit === undefined ? -1 : Math.max(parentIndent, 0) + Number(explicit);
+    const body = [];
+    while (this.i < this.lines.length) {
+      const raw = this.lines[this.i];
+      if (isBlank(raw)) {
+        body.push(blockIndent >= 0 && raw.length > blockIndent ? raw.slice(blockIndent) : "");
+        this.i++;
+        continue;
+      }
+      const indent = leadingSpaces(raw);
+      if (blockIndent < 0) {
+        if (indent <= parentIndent)
+          break;
+        blockIndent = indent;
+      }
+      if (indent < blockIndent)
+        break;
+      body.push(raw.slice(blockIndent));
+      this.i++;
+    }
+    let end = body.length;
+    while (end > 0 && isBlank(body[end - 1]))
+      end--;
+    const content = body.slice(0, end);
+    const trailing = body.length - end;
+    const text = folded ? foldBlock(content) : content.join(`
+`);
+    if (chomp === "-")
+      return text;
+    if (chomp === "+")
+      return content.length > 0 ? `${text}
+${`
+`.repeat(trailing)}` : `
+`.repeat(trailing);
+    return content.length > 0 ? `${text}
+` : "";
+  }
+  parseFlowValue(text) {
+    const scanner = new FlowEndScanner;
+    const parts = [];
+    let chunk = text;
+    for (;; ) {
+      const end = scanner.scan(chunk);
+      if (end >= 0) {
+        const tail = chunk.slice(end).trim();
+        if (tail !== "" && !tail.startsWith("#"))
+          this.fail("unexpected text after a flow collection");
+        return new FlowParser(parts.join("") + chunk.slice(0, end), this.i).parse();
+      }
+      parts.push(chunk);
+      if (this.i >= this.lines.length)
+        this.fail("unterminated flow collection");
+      chunk = `
+${this.lines[this.i++]}`;
+    }
+  }
+}
+function foldBlock(lines) {
+  let out = "";
+  let started = false;
+  let blanks = 0;
+  let previousIndented = false;
+  for (const line of lines) {
+    if (line === "") {
+      blanks++;
+      continue;
+    }
+    const indented = /^[ \t]/.test(line);
+    if (!started)
+      out = `
+`.repeat(blanks) + line;
+    else if (previousIndented || indented)
+      out += `
+`.repeat(blanks + 1) + line;
+    else
+      out += (blanks > 0 ? `
+`.repeat(blanks) : " ") + line;
+    started = true;
+    previousIndented = indented;
+    blanks = 0;
+  }
+  return out;
+}
+
+class FlowEndScanner {
+  state = "normal";
+  depth = 0;
+  escapedNewline = false;
+  scan(chunk) {
+    let i = 0;
+    if (this.escapedNewline) {
+      this.escapedNewline = false;
+      i = 1;
+    }
+    while (i < chunk.length) {
+      const ch = chunk[i];
+      switch (this.state) {
+        case "normal":
+          if (ch === "'") {
+            this.state = "single";
+            i++;
+          } else if (ch === '"') {
+            this.state = "double";
+            i++;
+          } else if (ch === "$" && chunk.startsWith("${{", i)) {
+            this.state = "expression";
+            i += 3;
+          } else if (ch === "#" && i > 0 && /\s/.test(chunk[i - 1])) {
+            this.state = "comment";
+            i++;
+          } else if (ch === "[" || ch === "{") {
+            this.depth++;
+            i++;
+          } else if (ch === "]" || ch === "}") {
+            if (--this.depth === 0)
+              return i + 1;
+            i++;
+          } else
+            i++;
+          break;
+        case "single":
+          if (ch === "'") {
+            if (chunk[i + 1] === "'")
+              i += 2;
+            else {
+              this.state = "normal";
+              i++;
+            }
+          } else
+            i++;
+          break;
+        case "double":
+          if (ch === "\\") {
+            if (i + 1 >= chunk.length) {
+              this.escapedNewline = true;
+              i = chunk.length;
+            } else
+              i += 2;
+          } else if (ch === '"') {
+            this.state = "normal";
+            i++;
+          } else
+            i++;
+          break;
+        case "expression":
+          if (ch === "}" && chunk[i + 1] === "}") {
+            this.state = "normal";
+            i += 2;
+          } else
+            i++;
+          break;
+        case "comment": {
+          const newline = chunk.indexOf(`
+`, i);
+          if (newline < 0)
+            i = chunk.length;
+          else {
+            this.state = "normal";
+            i = newline + 1;
+          }
+          break;
+        }
+      }
+    }
+    return -1;
+  }
+}
+
+class FlowParser {
+  text;
+  nextLine;
+  pos = 0;
+  depth = 0;
+  constructor(text, nextLine) {
+    this.text = text;
+    this.nextLine = nextLine;
+  }
+  fail(message) {
+    throw new YamlError(`${message} in a flow collection near line ${this.nextLine}`);
+  }
+  skip() {
+    for (;; ) {
+      const ch = this.text[this.pos];
+      if (ch === " " || ch === "\t" || ch === `
+`)
+        this.pos++;
+      else if (ch === "#" && this.pos > 0 && /\s/.test(this.text[this.pos - 1])) {
+        const newline = this.text.indexOf(`
+`, this.pos);
+        this.pos = newline < 0 ? this.text.length : newline;
+      } else
+        return;
+    }
+  }
+  parse() {
+    const value = this.value();
+    this.skip();
+    if (this.pos !== this.text.length)
+      this.fail("unexpected text");
+    return value;
+  }
+  value() {
+    this.skip();
+    const ch = this.text[this.pos];
+    if (ch === "[" || ch === "{") {
+      if (++this.depth > MAX_DEPTH)
+        this.fail("nesting is too deep");
+      const result = ch === "[" ? this.sequence() : this.mapping();
+      this.depth--;
+      return result;
+    }
+    if (ch === '"' || ch === "'")
+      return this.quoted();
+    return this.plain(false);
+  }
+  quoted() {
+    const end = quotedEnd(this.text, this.pos);
+    if (end < 0)
+      this.fail("unterminated quoted scalar");
+    const raw = this.text.slice(this.pos, end);
+    this.pos = end;
+    return decodeQuoted(raw);
+  }
+  plain(asKey) {
+    const start = this.pos;
+    while (this.pos < this.text.length) {
+      const ch = this.text[this.pos];
+      if (ch === "$" && this.text.startsWith("${{", this.pos)) {
+        const end = expressionEnd(this.text, this.pos);
+        if (end < 0)
+          this.fail("unterminated expression");
+        this.pos = end + 2;
+        continue;
+      }
+      if (ch === "," || ch === "]" || ch === "}" || ch === `
+`)
+        break;
+      if (ch === "[" || ch === "{")
+        this.fail("unexpected bracket");
+      if (ch === ":" && (asKey ? /[\s,\]}]/.test(this.text[this.pos + 1] ?? " ") : /\s/.test(this.text[this.pos + 1] ?? " ")))
+        break;
+      if (ch === "#" && this.pos > start && /\s/.test(this.text[this.pos - 1]))
+        break;
+      this.pos++;
+    }
+    const text = this.text.slice(start, this.pos).trim();
+    if (/^[&*!%@`]/.test(text))
+      this.fail("anchors, aliases and tags are not supported");
+    return resolvePlain(text);
+  }
+  sequence() {
+    const items = [];
+    this.pos++;
+    for (;; ) {
+      this.skip();
+      if (this.text[this.pos] === "]") {
+        this.pos++;
+        return items;
+      }
+      items.push(this.value());
+      this.skip();
+      const ch = this.text[this.pos];
+      if (ch === ",")
+        this.pos++;
+      else if (ch !== "]")
+        this.fail("expected , or ]");
+    }
+  }
+  mapping() {
+    const map = Object.create(null);
+    this.pos++;
+    for (;; ) {
+      this.skip();
+      if (this.text[this.pos] === "}") {
+        this.pos++;
+        return map;
+      }
+      const ch = this.text[this.pos];
+      const key = ch === '"' || ch === "'" ? this.quoted() : this.plain(true);
+      if (typeof key !== "string")
+        this.fail("mapping keys must be strings");
+      if (key in map)
+        this.fail(`duplicate key ${key}`);
+      this.skip();
+      let value = null;
+      if (this.text[this.pos] === ":") {
+        this.pos++;
+        this.skip();
+        if (this.text[this.pos] !== "," && this.text[this.pos] !== "}")
+          value = this.value();
+      }
+      map[key] = value;
+      this.skip();
+      const next = this.text[this.pos];
+      if (next === ",")
+        this.pos++;
+      else if (next !== "}")
+        this.fail("expected , or }");
+    }
+  }
+}
+function parseYaml(text) {
+  if (text.includes("\x00"))
+    throw new YamlError("NUL in YAML text");
+  return new Parser(text).parseDocument();
+}
+
+// runner/src/workflow.ts
+var MAX_DERIVED_BYTES = 64 * 1024;
+var MAX_WORKFLOW_BYTES = 256 * 1024;
+var MAX_WORKFLOW_FILES = 32;
+var WORKSPACE = "/work";
+var RUNNER_TEMP = "/root/runner-temp";
+var WORKFLOW_PATH = /^\.github\/workflows\/[^/]+\.ya?ml$/i;
+var ACTION_PATH = /^(?:[^/]+\/)*action\.ya?ml$/i;
+var TRIGGERS = ["push", "pull_request"];
+var ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+var NAME_LIMIT = 120;
+var asObj = (value) => value !== null && value !== undefined && typeof value === "object" && !Array.isArray(value) ? value : null;
+var asText = (value) => typeof value === "string" ? value : typeof value === "boolean" ? String(value) : null;
+var oneLine = (text) => text.replace(/\s+/g, " ").trim().slice(0, NAME_LIMIT);
+var isMacOrWindows = (text) => /macos|windows/i.test(text);
+var workspaceDir = (text) => {
+  const resolved = posix.resolve(WORKSPACE, text);
+  return resolved === WORKSPACE || resolved.startsWith(`${WORKSPACE}/`) ? resolved : null;
+};
+function triggers(on) {
+  if (typeof on === "string")
+    return new Set([on]);
+  if (Array.isArray(on))
+    return new Set(on.filter((value) => typeof value === "string"));
+  return new Set(Object.keys(asObj(on) ?? {}));
+}
+function matrixLists(job) {
+  const matrix = asObj(asObj(job.strategy)?.matrix) ?? {};
+  return Object.fromEntries(Object.entries(matrix).filter(([key, values]) => key !== "include" && key !== "exclude" && Array.isArray(values) && values.length > 0));
+}
+function matrixCandidates(job) {
+  const lists = matrixLists(job);
+  const include = asObj(asObj(job.strategy)?.matrix)?.include;
+  for (const [key, value] of Object.entries(asObj(Array.isArray(include) ? include[0] : null) ?? {}))
+    if (!(key in lists))
+      lists[key] = [value];
+  return lists;
+}
+function firstMatrix(job) {
+  const picked = {};
+  for (const [key, values] of Object.entries(matrixCandidates(job)))
+    picked[key] = values.find((value) => typeof value !== "string" || !isMacOrWindows(value)) ?? values[0];
+  return picked;
+}
+function runnerLabels(runsOn) {
+  if (typeof runsOn === "string")
+    return [runsOn];
+  if (Array.isArray(runsOn))
+    return runsOn;
+  const labels = asObj(runsOn)?.labels;
+  return typeof labels === "string" ? [labels] : Array.isArray(labels) ? labels : [];
+}
+function runsOnLinux(runsOn, lists) {
+  let linux = false;
+  let other = false;
+  let selfHosted = false;
+  for (const label of runnerLabels(runsOn)) {
+    if (typeof label !== "string")
+      continue;
+    if (label.includes("${{")) {
+      const systems = [...label.matchAll(/'([^']*)'/g)].map((match) => match[1]);
+      for (const [, axis] of label.matchAll(/matrix\.([A-Za-z0-9_-]+)/g))
+        systems.push(...(lists[axis] ?? []).filter((value) => typeof value === "string"));
+      const known = systems.filter((system) => /ubuntu|linux|macos|windows/i.test(system));
+      linux ||= known.length === 0 || known.some((system) => /ubuntu|linux/i.test(system));
+    } else if (/ubuntu|linux/i.test(label))
+      linux = true;
+    else if (isMacOrWindows(label))
+      other = true;
+    else if (label === "self-hosted")
+      selfHosted = true;
+  }
+  return linux || selfHosted && !other;
+}
+function rankJob(file, id, job, order) {
+  const label = `${id} ${asText(job.name) ?? ""}`;
+  const tier = /test/i.test(label) ? 0 : /(^|[^a-z])ci([^a-z]|$)|check/i.test(label) ? 1 : /build/i.test(label) ? 2 : /deploy|publish|release/i.test(label) ? 4 : 3;
+  const fileScore = /test|ci/i.test(posix.basename(file)) ? 0 : 1;
+  return [tier, job.needs === undefined ? 0 : 1, fileScore, order];
+}
+function ineligible(job, lists) {
+  if (job.uses !== undefined)
+    return "reusable workflow job";
+  if (!runsOnLinux(job["runs-on"], lists))
+    return "runs-on is not linux";
+  if (job.services !== undefined)
+    return "uses services";
+  if (job.container !== undefined)
+    return "uses a container";
+  const condText = asText(job.if);
+  if (condText !== null && conditionReferencesSecrets(condText))
+    return "if references secrets";
+  return Array.isArray(job.steps) ? null : "no steps";
+}
+function collectCandidates(sources) {
+  const out = [];
+  let order = 0;
+  for (const source of [...sources].sort((a, b) => a.path.localeCompare(b.path))) {
+    let workflow;
+    try {
+      workflow = asObj(parseYaml(source.text));
+    } catch {
+      continue;
+    }
+    const jobs = asObj(workflow?.jobs);
+    if (!workflow || !jobs || !TRIGGERS.some((event) => triggers(workflow.on).has(event)))
+      continue;
+    for (const [id, value] of Object.entries(jobs)) {
+      const job = asObj(value);
+      if (!job || ineligible(job, matrixCandidates(job)) !== null)
+        continue;
+      out.push({ file: source.path, id, job, workflow, rank: rankJob(source.path, id, job, order++) });
+    }
+  }
+  return out.sort((a, b) => {
+    for (let i = 0;i < a.rank.length; i++)
+      if (a.rank[i] !== b.rank[i])
+        return a.rank[i] - b.rank[i];
+    return 0;
+  });
+}
+function walk(value, path) {
+  let current = value;
+  for (const part of path) {
+    const next = asObj(current)?.[part];
+    if (next === undefined)
+      return null;
+    current = next;
+  }
+  return typeof current === "string" || typeof current === "boolean" || current === null ? current : UNKNOWN;
+}
+function lookupFor(state) {
+  return ([root, ...rest]) => {
+    switch (root) {
+      case "matrix":
+        return walk(state.matrix, rest);
+      case "env":
+        return state.env[rest[0]] ?? null;
+      case "inputs":
+        return state.inputs ? state.inputs[rest[0]] ?? null : UNKNOWN;
+      case "steps":
+        if (rest[1] === "outcome" || rest[1] === "conclusion")
+          return state.steps[rest[0]] ?? UNKNOWN;
+        if (rest[1] === "outputs" && rest[2] === "cache-hit" && state.steps[rest[0]] !== undefined)
+          return "false";
+        return UNKNOWN;
+      case "runner":
+        return { os: "Linux", arch: "X64", temp: RUNNER_TEMP, name: "openci" }[rest[0]] ?? UNKNOWN;
+      case "github":
+        return { workspace: WORKSPACE, sha: state.ctx.sha, repository: state.ctx.repository, event_name: "push" }[rest[0]] ?? UNKNOWN;
+      default:
+        return UNKNOWN;
+    }
+  };
+}
+function resolveEnv(block, state, notes) {
+  const resolved = {};
+  for (const [name, value] of Object.entries(asObj(block) ?? {})) {
+    const text = asText(value);
+    if (text === null || !ENV_NAME.test(name))
+      continue;
+    if (referencesSecrets(text)) {
+      notes.push(`env ${name} left out: it references secrets`);
+      continue;
+    }
+    resolved[name] = interpolate(text, lookupFor({ ...state, env: { ...state.env, ...resolved } }));
+  }
+  return resolved;
+}
+var exportLines = (env) => Object.entries(env).map(([name, value]) => `export ${name}=${sq(value)}`);
+var NOT_NEEDED = ["swatinem/rust-cache", "actions/cache", "actions/upload-artifact", "codecov/"];
+var RUNTIME_NOTES = {
+  "actions/setup-go": { label: "Go", key: "go-version", version: "go version" },
+  "actions/setup-node": { label: "Node", key: "node-version", version: "node --version" },
+  "oven-sh/setup-bun": { label: "Bun", key: "bun-version", version: "bun --version" },
+  "actions/setup-python": { label: "Python", key: "python-version", version: "python3 --version" }
+};
+function mapAction(uses, inputs, ctx) {
+  const [name = "", ref = ""] = uses.split("@");
+  const action = name.toLowerCase();
+  const runtime = RUNTIME_NOTES[action];
+  if (runtime) {
+    const requested = inputs[runtime.key] ? `requested ${runtime.key} ${oneLine(inputs[runtime.key])}, using the mounted ${runtime.label}:` : `using the mounted ${runtime.label}:`;
+    const pythonShim = action === "actions/setup-python" ? ' && { command -v python >/dev/null 2>&1 || ln -s "$(command -v python3)" /usr/local/bin/python; }' : "";
+    return { outcome: "mapped", detail: `mounted ${runtime.label} on PATH`, command: `openci_note ${sq(`${uses}: ${requested}`)} "$(${runtime.version} 2>&1 | head -n1)"${pythonShim}` };
+  }
+  if (action === "actions/checkout") {
+    const other = inputs.repository && inputs.repository.toLowerCase() !== ctx.repository.toLowerCase();
+    if (other)
+      return { outcome: "skipped", detail: `checks out another repository (${oneLine(inputs.repository)})` };
+    const submodules = /^(true|recursive)$/i.test(inputs.submodules ?? "") ? inputs.submodules.toLowerCase() : "false";
+    const depth = /^\d{1,6}$/.test(inputs["fetch-depth"] ?? "") ? inputs["fetch-depth"] : "1";
+    return { outcome: "mapped", detail: "source is already at /work (made a git repository)", command: `openci_checkout ${submodules} ${depth}` };
+  }
+  if (action === "dtolnay/rust-toolchain" || action === "actions-rs/toolchain" || action === "actions-rust-lang/setup-rust-toolchain") {
+    const toolchain = inputs.toolchain || (/^(stable|beta|nightly(-[\d-]+)?|\d+\.\d+(\.\d+)?)$/.test(ref) ? ref : "stable");
+    const list = (text) => (text ?? "").split(/[\s,]+/).filter(Boolean);
+    return { outcome: "mapped", detail: `rustup toolchain ${toolchain}`, command: rustupInstall({ toolchain, components: list(inputs.components), targets: list(inputs.targets ?? inputs.target) }) };
+  }
+  if (action === "taiki-e/install-action") {
+    const spec = inputs.tool ?? (/^v\d/.test(ref) ? "" : ref);
+    const tools = spec.split(/[\s,]+/).filter(Boolean).map((t) => t.replace(/@latest$/, ""));
+    if (tools.length === 0 || !tools.every((t) => /^[A-Za-z0-9._-]+(@[A-Za-z0-9.+_-]+)?$/.test(t)))
+      return { outcome: "skipped", detail: `unsupported tool list ${oneLine(spec)}` };
+    return { outcome: "mapped", detail: `cargo-binstall ${tools.join(" ")}`, command: `${BINSTALL_INSTALL} && cargo-binstall --no-confirm ${tools.map(sq).join(" ")} >&2` };
+  }
+  if (action === "astral-sh/setup-uv")
+    return { outcome: "mapped", detail: "uv installed with the astral.sh installer", command: UV_INSTALL };
+  if (action === "goto-bus-stop/setup-zig" || action === "mlugg/setup-zig")
+    return { outcome: "mapped", detail: `zig ${oneLine(inputs.version || "of build.zig.zon or the latest release")}`, command: `openci_zig ${sq(inputs.version ?? "")}` };
+  if (NOT_NEEDED.some((prefix) => action.startsWith(prefix)))
+    return { outcome: "mapped", detail: "not needed (cache, artifact or coverage upload)" };
+  return { outcome: "skipped", detail: `unsupported action ${oneLine(uses)}` };
+}
+function stringsOf(step) {
+  const text = (value) => typeof value === "string" ? [value] : [];
+  return [...text(step.run), ...text(step.uses), ...text(step["working-directory"]), ...Object.values(asObj(step.env) ?? {}).flatMap(text), ...Object.values(asObj(step.with) ?? {}).flatMap(text)];
+}
+function compileStep(step, n, state, defaults) {
+  const lookup = lookupFor(state);
+  const run = asText(step.run);
+  const uses = asText(step.uses);
+  const rawName = asText(step.name);
+  const name = oneLine(interpolate(rawName ?? (run ? run.split(`
+`).find((line) => line.trim() !== "") ?? "run" : uses ?? `step ${n}`), lookup)) || `step ${n}`;
+  const skip = (reason) => ({ report: { name, outcome: "skipped", detail: reason }, lines: [`echo ${sq(`[openci] step ${n}: ${name} - skipped: ${reason}`)}`] });
+  const guard = asText(step.if);
+  if (stringsOf(step).some(referencesSecrets) || guard !== null && conditionReferencesSecrets(guard))
+    return skip("references secrets");
+  if (guard !== null) {
+    const verdict = condition(guard, lookup);
+    if (verdict === null)
+      return skip("condition depends on something the runner cannot know");
+    if (!verdict)
+      return skip("condition is false");
+  }
+  const header = `echo ${sq(`[openci] step ${n}: ${name}`)}`;
+  const failure = asText(step["continue-on-error"]) === "true" ? `echo "[openci] step ${n} failed (exit $?) - continue-on-error"` : `openci_fail ${n} $?`;
+  if (uses !== null && run === null) {
+    const inputs = {};
+    for (const [key, value] of Object.entries(asObj(step.with) ?? {}))
+      inputs[key] = interpolate(asText(value) ?? "", lookup);
+    if (uses.startsWith("./"))
+      return compileLocalAction(uses, inputs, n, name, state, header, skip);
+    const mapped = mapAction(interpolate(uses, lookup), inputs, state.ctx);
+    if (mapped.outcome === "skipped")
+      return skip(mapped.detail);
+    return { report: { name, outcome: "mapped", detail: mapped.detail }, lines: mapped.command ? [header, `{ ${mapped.command}; } || ${failure}`] : [`echo ${sq(`[openci] step ${n}: ${name} - ${mapped.detail}`)}`] };
+  }
+  if (run === null)
+    return skip("neither run nor uses");
+  const shell = (asText(step.shell) ?? defaults.shell ?? "").trim().toLowerCase();
+  if (shell !== "" && shell !== "bash" && shell !== "sh")
+    return skip(`unsupported shell ${oneLine(shell)}`);
+  const stepEnv = resolveEnv(step.env, state, []);
+  const dirText = asText(step["working-directory"]) ?? defaults.dir;
+  const dir = dirText === null ? null : workspaceDir(interpolate(dirText, lookup));
+  if (dirText !== null && dir === null)
+    return skip("working-directory is outside the workspace");
+  const body = [...exportLines(stepEnv), ...dir ? [`cd ${sq(dir)}`] : [], interpolate(run, lookup)].join(`
+`);
+  let delimiter = `OPENCI_STEP_${n}`;
+  while (body.split(`
+`).includes(delimiter))
+    delimiter += "_X";
+  const invoke = shell === "sh" ? 'sh -e -c "$step" sh' : shell === "bash" ? 'bash --noprofile --norc -eo pipefail -c "$step" bash' : 'bash -e -c "$step" bash';
+  return {
+    report: { name, outcome: "run", detail: shell === "" ? "bash" : shell },
+    lines: [header, `IFS= read -r -d '' step <<'${delimiter}' || true`, body, delimiter, `${invoke} || ${failure}`, "openci_load"]
+  };
+}
+var PRELUDE = `set -o pipefail
+${SHELL_HELPERS}
+${TOOL_HELPERS}
+openci_fail() { echo "[openci] step $1 failed (exit $2)"; exit "$2"; }
+openci_load() {
+  local line name value delim nl=$'\\n' re='^([A-Za-z_][A-Za-z0-9_]*)<<(.+)$'
+  if [ -s "$GITHUB_ENV" ]; then
+    while IFS= read -r line; do
+      if [[ $line =~ $re ]]; then
+        name=\${BASH_REMATCH[1]}; delim=\${BASH_REMATCH[2]}; value=
+        while IFS= read -r line && [ "$line" != "$delim" ]; do value+="\${value:+$nl}$line"; done
+        export "$name=$value"
+      elif [[ $line == ?*=* ]]; then export "\${line%%=*}=\${line#*=}"; fi
+    done <"$GITHUB_ENV"
+    : >"$GITHUB_ENV"
+  fi
+  if [ -s "$GITHUB_PATH" ]; then
+    while IFS= read -r line; do if [ -n "$line" ]; then PATH="$line:$PATH"; fi; done <"$GITHUB_PATH"
+    export PATH
+    : >"$GITHUB_PATH"
+  fi
+}
+sudo() { while [ $# -gt 0 ]; do case "$1" in -E|-n|-H|-S) shift ;; *) break ;; esac; done; "$@"; }
+sysctl() { case " $* " in *" -w "*|*=*) echo "[openci] note: sysctl $* ignored (the sandbox cannot change the host kernel)"; return 0 ;; esac; command sysctl "$@"; }
+# Debian 12 ships ripgrep 13, which exits 2 when its pipe closes early (rg --version | head -1 under pipefail); GitHub's Ubuntu runners ship 14, which does not.
+apt-get() { command apt-get "$@" || return; case " $* " in *" install "*" ripgrep"*) openci_ripgrep14 ;; esac; }
+openci_ripgrep14() {
+  local v deb="$RUNNER_TEMP/ripgrep14.deb"; v=$(command rg --version 2>/dev/null) || return 0
+  case "$v" in "ripgrep 13."*) ;; *) return 0 ;; esac
+  curl -fsSL -o "$deb" https://github.com/BurntSushi/ripgrep/releases/download/14.1.1/ripgrep_14.1.1-1_amd64.deb && dpkg -i "$deb" >/dev/null && echo "[openci] note: ripgrep 14 installed to match GitHub runners" >&2
+}
+export -f sudo sysctl apt-get openci_ripgrep14
+# The mounted Node is read-only; npm install -g goes to the writable /usr/local like on GitHub runners.
+# The job is uid 0 of a single-id namespace, so tar cannot chown extracted files to their archived owner (EINVAL): keep them ours.
+export NPM_CONFIG_PREFIX=/usr/local TAR_OPTIONS=--no-same-owner
+export RUNNER_OS=Linux RUNNER_ARCH=X64 RUNNER_NAME=openci RUNNER_TEMP=${RUNNER_TEMP} GITHUB_WORKSPACE=${WORKSPACE} GITHUB_EVENT_NAME=push
+mkdir -p "$RUNNER_TEMP"
+export GITHUB_ENV="$RUNNER_TEMP/github_env" GITHUB_PATH="$RUNNER_TEMP/github_path" GITHUB_OUTPUT="$RUNNER_TEMP/github_output" GITHUB_STEP_SUMMARY="$RUNNER_TEMP/github_step_summary"
+: >"$GITHUB_ENV"; : >"$GITHUB_PATH"; : >"$GITHUB_OUTPUT"; : >"$GITHUB_STEP_SUMMARY"`;
+var MAX_ACTION_DEPTH = 3;
+function compileLocalAction(uses, given, n, name, state, header, skip) {
+  const dir = posix.normalize(uses.slice(2)).replace(/\/+$/, "");
+  const text = state.ctx.actions?.[dir];
+  if (text === undefined || dir.startsWith(".."))
+    return skip(`local action ${oneLine(uses)} has no action.yml`);
+  if ((state.depth ?? 0) >= MAX_ACTION_DEPTH)
+    return skip("local actions nested too deeply");
+  const action = asObj(parseYaml(text));
+  const runs = asObj(action?.runs);
+  if (asText(runs?.using) !== "composite" || !Array.isArray(runs?.steps))
+    return skip(`local action ${oneLine(uses)} is not a composite action`);
+  const inputs = {};
+  for (const [key, spec] of Object.entries(asObj(action?.inputs) ?? {})) {
+    const fallback = asText(asObj(spec)?.default);
+    if (fallback !== null)
+      inputs[key] = interpolate(fallback, lookupFor(state));
+  }
+  Object.assign(inputs, given);
+  const inner = { ...state, steps: {}, inputs, depth: (state.depth ?? 0) + 1 };
+  const lines = [header, `export GITHUB_ACTION_PATH=${sq(posix.join(WORKSPACE, dir))}`];
+  runs.steps.forEach((value, index) => {
+    const step = asObj(value);
+    if (!step)
+      return;
+    const compiled = compileStep(step, `${n}.${index + 1}`, inner, { shell: null, dir: null });
+    lines.push(...compiled.lines);
+    const stepId = asText(step.id);
+    if (stepId)
+      inner.steps[stepId] = compiled.report.outcome === "skipped" ? "skipped" : "success";
+  });
+  return { report: { name, outcome: "run", detail: `local composite action ${oneLine(dir)}` }, lines };
+}
+function deriveJob(candidate, ctx) {
+  const { file, id, job, workflow } = candidate;
+  const matrix = firstMatrix(job);
+  const notes = [];
+  const state = { matrix, env: {}, steps: {}, ctx };
+  state.env = resolveEnv(workflow.env, state, notes);
+  state.env = { ...state.env, ...resolveEnv(job.env, state, notes) };
+  const jobGuard = asText(job.if);
+  if (jobGuard !== null && !condition(jobGuard, lookupFor(state)))
+    return null;
+  const defaultsOf = (owner) => asObj(asObj(owner.defaults)?.run) ?? {};
+  const merged = { ...defaultsOf(workflow), ...defaultsOf(job) };
+  const defaults = { shell: asText(merged.shell), dir: asText(merged["working-directory"]) };
+  const steps = [];
+  const body = [];
+  job.steps.forEach((value, index) => {
+    const step = asObj(value);
+    const n = index + 1;
+    const compiled = step ? compileStep(step, n, state, defaults) : { report: { name: `step ${n}`, outcome: "skipped", detail: "not a mapping" }, lines: [`echo '[openci] step ${n}: skipped: not a mapping'`] };
+    steps.push({ index: n, ...compiled.report });
+    body.push(...compiled.lines);
+    const stepId = step && asText(step.id);
+    if (stepId)
+      state.steps[stepId] = compiled.report.outcome === "skipped" ? "skipped" : asText(step?.["continue-on-error"]) === "true" ? UNKNOWN : "success";
+  });
+  if (!steps.some((step) => step.outcome === "run"))
+    return null;
+  const label = oneLine(asText(job.name) ?? id);
+  const where = oneLine(file);
+  const jobId = oneLine(id);
+  const pickedMatrix = Object.entries(matrix).flatMap(([key, value]) => typeof value === "string" ? [`${key}=${oneLine(value)}`] : []);
+  const script = [
+    `# openci: derived from ${where}, job ${jobId} (${label})`,
+    ...pickedMatrix.length > 0 ? [`# matrix: ${pickedMatrix.join(", ")}`] : [],
+    ...notes.map((note) => `# ${oneLine(note)}`),
+    PRELUDE,
+    `export GITHUB_SHA=${sq(ctx.sha)} GITHUB_REPOSITORY=${sq(ctx.repository)}`,
+    ...exportLines(state.env),
+    `echo ${sq(`[openci] derived from ${where}, job ${jobId} (${label}): ${steps.length} steps`)}`,
+    ...body,
+    "echo '[openci] all steps finished'",
+    ""
+  ].join(`
+`);
+  return Buffer.byteLength(script) > MAX_DERIVED_BYTES ? null : { file, job: id, script, steps };
+}
+function deriveFromSources(sources, ctx) {
+  for (const candidate of collectCandidates(sources)) {
+    try {
+      const derived = deriveJob(candidate, ctx);
+      if (derived)
+        return derived;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+function deriveWorkflowCommand(srcDir, files, ctx) {
+  const sources = [];
+  for (const { path } of files.filter(({ path }) => WORKFLOW_PATH.test(path)).slice(0, MAX_WORKFLOW_FILES)) {
+    const text = readTreeText(srcDir, path, MAX_WORKFLOW_BYTES);
+    if (text !== null)
+      sources.push({ path, text });
+  }
+  const actions = {};
+  for (const { path } of files.filter(({ path }) => ACTION_PATH.test(path)).slice(0, MAX_WORKFLOW_FILES)) {
+    const text = readTreeText(srcDir, path, MAX_WORKFLOW_BYTES);
+    if (text !== null)
+      actions[posix.dirname(path)] = text;
+  }
+  return deriveFromSources(sources, { ...ctx, actions });
+}
+
+// runner/src/command.ts
+class CommandError extends Error {
+}
+var OPENCI_YML = ".openci.yml";
+var MAX_COMMAND_BYTES = 4096;
+var MAX_COMMAND_B64_CHARS = 8192;
+var MAX_YML_BYTES = 64 * 1024;
+var YML_KEYS = new Set(["command", "image"]);
+var IMAGES = new Set(["debian"]);
+function validateCommand(value, label) {
+  if (typeof value !== "string")
+    throw new CommandError(`${label} must be a string`);
+  if (value.trim() === "")
+    throw new CommandError(`${label} must not be empty`);
+  if (value.includes("\x00"))
+    throw new CommandError(`${label} must not contain NUL`);
+  if (Buffer.byteLength(value) > MAX_COMMAND_BYTES)
+    throw new CommandError(`${label} must be at most ${MAX_COMMAND_BYTES} bytes`);
+  return value;
+}
+function decodeCommandB64(b64) {
+  if (b64 === undefined || b64 === "")
+    return null;
+  if (b64.length > MAX_COMMAND_B64_CHARS || !/^[A-Za-z0-9+/]*={0,2}$/.test(b64))
+    throw new CommandError("command_b64 is not valid base64");
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.from(b64, "base64"));
+  } catch {
+    throw new CommandError("command_b64 is not valid UTF-8");
+  }
+  return validateCommand(text, "command_b64");
+}
+function parseOpenciYml(text) {
+  let doc;
+  try {
+    doc = Bun.YAML.parse(text);
+  } catch (e) {
+    throw new CommandError(`${OPENCI_YML} is not valid YAML: ${e.message.split(`
+`)[0]}`);
+  }
+  if (doc === null || typeof doc !== "object" || Array.isArray(doc))
+    throw new CommandError(`${OPENCI_YML} must be a mapping with a command key`);
+  const unknown = Object.keys(doc).filter((key) => !YML_KEYS.has(key));
+  if (unknown.length > 0)
+    throw new CommandError(`${OPENCI_YML} has unsupported keys: ${unknown.join(", ")} (only command and image are allowed)`);
+  const { command, image = "debian" } = doc;
+  if (command === undefined)
+    throw new CommandError(`${OPENCI_YML} needs a command key`);
+  if (typeof image !== "string" || !IMAGES.has(image))
+    throw new CommandError(`${OPENCI_YML} image must be one of: ${[...IMAGES].join(", ")}`);
+  return { command: validateCommand(command, `${OPENCI_YML} command`), image };
+}
+function chooseCommand(srcDir, files, callerCommand) {
+  if (callerCommand)
+    return callerCommand;
+  if (!files.some(({ path }) => path === OPENCI_YML))
+    return null;
+  const path = join2(srcDir, OPENCI_YML);
+  if (statSync2(path).size > MAX_YML_BYTES)
+    throw new CommandError(`${OPENCI_YML} must be at most ${MAX_YML_BYTES} bytes`);
+  return parseOpenciYml(readFileSync2(path, "utf8")).command;
+}
+function deriveCommand(srcDir, files, ctx) {
+  return deriveWorkflowCommand(srcDir, files, ctx)?.script ?? detectCommand(files, (path, maxBytes) => readTreeText(srcDir, path, maxBytes))?.script ?? null;
+}
+
+// runner/src/archive.ts
+import { closeSync, existsSync, mkdirSync, openSync, realpathSync, symlinkSync, writeSync } from "fs";
+import { dirname, relative, resolve, sep } from "path";
+var TOO_LARGE = "repository is too large for OpenCI:";
+var megabytes = (bytes) => {
+  const mb = bytes / (1024 * 1024);
+  return mb < 10 ? Math.ceil(mb * 10) / 10 : Math.ceil(mb);
+};
+
+class ArchiveError extends Error {
+}
+var BLOCK = 512;
+var MAX_COMPONENT = 255;
+var MAX_LINK_HOPS = 40;
+var MAX_LINK_STEPS = 4096;
+var MAX_PATH = 1024;
+var MAX_DEPTH2 = 64;
+var PER_ENTRY_TAR_OVERHEAD = 3 * BLOCK + BLOCK;
+var unpackedCap = (limits) => `${TOO_LARGE} more than ${megabytes(limits.maxUnpackedBytes)} MB unpacked, over the unpacked limit`;
+function cString(buf) {
+  const end = buf.indexOf(0);
+  return decodeUtf8(end === -1 ? buf : buf.subarray(0, end));
+}
+function decodeUtf8(buf) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buf);
+  } catch {
+    throw new ArchiveError("archive contains a non-UTF-8 name");
+  }
+}
+function octal(buf, what) {
+  if ((buf[0] ?? 0) & 128)
+    throw new ArchiveError(`unsupported base-256 ${what} in tar header`);
+  const text = new TextDecoder().decode(buf).replace(/\0.*$/s, "").trim();
+  if (text === "")
+    return 0;
+  if (!/^[0-7]+$/.test(text))
+    throw new ArchiveError(`invalid ${what} in tar header`);
+  return Number.parseInt(text, 8);
+}
+function verifyChecksum(header) {
+  let sum = 0;
+  for (let i = 0;i < BLOCK; i++)
+    sum += i >= 148 && i < 156 ? 32 : header[i] ?? 0;
+  if (sum !== octal(header.subarray(148, 156), "checksum"))
+    throw new ArchiveError("tar header checksum mismatch");
+}
+function parsePax(data) {
+  const records = new Map;
+  let pos = 0;
+  while (pos < data.length) {
+    const space = data.indexOf(32, pos);
+    const length = Number(decodeUtf8(data.subarray(pos, space === -1 ? pos : space)));
+    if (space === -1 || !Number.isInteger(length) || length <= space - pos + 1 || pos + length > data.length || data[pos + length - 1] !== 10) {
+      throw new ArchiveError("malformed pax header");
+    }
+    const record = decodeUtf8(data.subarray(space + 1, pos + length - 1));
+    const eq = record.indexOf("=");
+    if (eq < 1)
+      throw new ArchiveError("malformed pax record");
+    records.set(record.slice(0, eq), record.slice(eq + 1));
+    pos += length;
+  }
+  return records;
+}
+function splitEntryPath(raw, isDir) {
+  if (raw.length === 0 || raw.length > MAX_PATH)
+    throw new ArchiveError("archive entry path has invalid length");
+  if (raw.startsWith("/"))
+    throw new ArchiveError(`absolute path in archive: ${raw}`);
+  if (/[\\\u0000-\u001f\u007f]/.test(raw))
+    throw new ArchiveError(`illegal character in archive path: ${JSON.stringify(raw)}`);
+  const parts = raw.split("/");
+  if (isDir && parts[parts.length - 1] === "")
+    parts.pop();
+  if (parts.length > MAX_DEPTH2)
+    throw new ArchiveError("archive path too deep");
+  for (const part of parts) {
+    if (part === "" || part === "." || part === ".." || part.length > MAX_COMPONENT) {
+      throw new ArchiveError(`unsafe archive path: ${raw}`);
+    }
+  }
+  const [top, ...rel] = parts;
+  return { top, rel };
+}
+var MAX_META_BYTES = 1024 * 1024;
+function linkNode(root, rootPath, target, create) {
+  let node = root;
+  for (const part of relative(rootPath, target).split(sep)) {
+    if (part === "" || part === ".")
+      continue;
+    const child = node.children.get(part);
+    if (child !== undefined) {
+      node = child;
+      continue;
+    }
+    if (!create)
+      return;
+    const added = { link: undefined, children: new Map };
+    node.children.set(part, added);
+    node = added;
+  }
+  return node;
+}
+
+class TarExtractor {
+  #root;
+  #limits;
+  #header = new Uint8Array(BLOCK);
+  #headerGot = 0;
+  #body;
+  #pad = 0;
+  #seen = 0;
+  #entries = 0;
+  #bytes = 0;
+  #top;
+  #pendingPax;
+  #pendingLongName;
+  #terminated = false;
+  #links = [];
+  #skippedLinks = 0;
+  constructor(destDir, limits) {
+    this.#root = resolve(destDir);
+    this.#limits = limits;
+    mkdirSync(this.#root, { recursive: true, mode: 448 });
+  }
+  push(chunk) {
+    this.#seen += chunk.length;
+    if (this.#seen > this.#limits.maxUnpackedBytes + (this.#limits.maxEntries + 2) * PER_ENTRY_TAR_OVERHEAD) {
+      throw new ArchiveError(unpackedCap(this.#limits));
+    }
+    let i = 0;
+    while (i < chunk.length && !this.#terminated) {
+      const body = this.#body;
+      if (body) {
+        const n = Math.min(body.kind === "meta" ? body.data.length - body.got : body.left, chunk.length - i);
+        if (body.kind === "file") {
+          writeSync(body.fd, chunk, i, n);
+          body.left -= n;
+        } else if (body.kind === "meta") {
+          body.data.set(chunk.subarray(i, i + n), body.got);
+          body.got += n;
+        } else
+          body.left -= n;
+        i += n;
+        if ((body.kind === "meta" ? body.data.length - body.got : body.left) === 0)
+          this.#finishBody(body);
+        continue;
+      }
+      if (this.#pad > 0) {
+        const n = Math.min(this.#pad, chunk.length - i);
+        this.#pad -= n;
+        i += n;
+        continue;
+      }
+      const n = Math.min(BLOCK - this.#headerGot, chunk.length - i);
+      this.#header.set(chunk.subarray(i, i + n), this.#headerGot);
+      this.#headerGot += n;
+      i += n;
+      if (this.#headerGot === BLOCK) {
+        this.#headerGot = 0;
+        this.#onHeader(this.#header);
+      }
+    }
+  }
+  end() {
+    if (!this.#terminated)
+      throw new ArchiveError("truncated tar archive");
+    if (this.#entries === 0)
+      throw new ArchiveError("archive is empty");
+    const inside = (p) => p === this.#root || p.startsWith(this.#root + sep);
+    const links = { link: undefined, children: new Map };
+    let accepted = [];
+    const taken = new Set;
+    for (const { target, linkname } of this.#links) {
+      const parent = realpathSync(dirname(target));
+      if (linkname.startsWith("/") || !inside(parent) || existsSync(target) || taken.has(target)) {
+        this.#skippedLinks++;
+        continue;
+      }
+      if (!this.#resolveLink(links, parent, linkname)) {
+        this.#skippedLinks++;
+        continue;
+      }
+      taken.add(target);
+      linkNode(links, this.#root, target, true).link = linkname;
+      accepted.push({ target, parent, linkname });
+    }
+    for (let dropped = true;dropped; ) {
+      dropped = false;
+      const survivors = [];
+      for (const link of accepted) {
+        if (this.#resolveLink(links, link.parent, link.linkname)) {
+          survivors.push(link);
+          continue;
+        }
+        linkNode(links, this.#root, link.target, false).link = undefined;
+        this.#skippedLinks++;
+        dropped = true;
+      }
+      accepted = survivors;
+    }
+    for (const { target, linkname } of accepted)
+      symlinkSync(linkname, target);
+    return { entries: this.#entries, bytes: this.#bytes, skippedLinks: this.#skippedLinks };
+  }
+  #resolveLink(links, parent, linkname) {
+    const stack = [];
+    let node = links;
+    for (const part of relative(this.#root, parent).split(sep)) {
+      if (part === "")
+        continue;
+      node = node?.children.get(part);
+      stack.push(node);
+    }
+    const pending = [];
+    let parts = linkname.split("/");
+    let i = 0;
+    let hops = 0;
+    let steps = 0;
+    for (;; ) {
+      if (i >= parts.length) {
+        const resume = pending.pop();
+        if (resume === undefined)
+          break;
+        parts = resume.parts;
+        i = resume.i;
+        continue;
+      }
+      if (++steps > MAX_LINK_STEPS)
+        return false;
+      const part = parts[i];
+      i++;
+      if (part === "" || part === ".")
+        continue;
+      if (part === "..") {
+        if (stack.length === 0)
+          return false;
+        stack.pop();
+        node = stack.length === 0 ? links : stack[stack.length - 1];
+        continue;
+      }
+      const child = node?.children.get(part);
+      const target = child?.link;
+      if (target !== undefined) {
+        if (++hops > MAX_LINK_HOPS || target.startsWith("/"))
+          return false;
+        pending.push({ parts, i });
+        parts = target.split("/");
+        i = 0;
+        continue;
+      }
+      stack.push(child);
+      node = child;
+    }
+    return true;
+  }
+  abort() {
+    if (this.#body?.kind === "file")
+      closeSync(this.#body.fd);
+    this.#body = undefined;
+  }
+  #finishBody(body) {
+    this.#body = undefined;
+    if (body.kind === "file")
+      closeSync(body.fd);
+    else if (body.kind === "meta" && body.type === "x") {
+      this.#pendingPax = parsePax(body.data);
+      if (this.#pendingPax.has("size"))
+        throw new ArchiveError("pax size override is not supported");
+    } else if (body.kind === "meta")
+      this.#pendingLongName = cString(body.data);
+  }
+  #startBody(size, body) {
+    this.#pad = Math.ceil(size / BLOCK) * BLOCK - size;
+    if (body && size > 0)
+      this.#body = body;
+    else if (body)
+      this.#finishBody(body);
+  }
+  #onHeader(header) {
+    if (header.every((b) => b === 0)) {
+      this.#terminated = true;
+      return;
+    }
+    verifyChecksum(header);
+    const size = octal(header.subarray(124, 136), "size");
+    const type = String.fromCharCode(header[156] ?? 0);
+    if (type === "g")
+      return this.#startBody(size, { kind: "skip", left: size });
+    if (type === "x" || type === "L") {
+      if (size > MAX_META_BYTES)
+        throw new ArchiveError("tar metadata record is too large");
+      return this.#startBody(size, { kind: "meta", type, data: new Uint8Array(size), got: 0 });
+    }
+    const isDir = type === "5";
+    const isFile = type === "0" || type === "\x00" || type === "7";
+    const isLink = type === "2";
+    if (!isDir && !isFile && !isLink)
+      throw new ArchiveError(`unsupported archive entry type ${JSON.stringify(type)} (hard links, devices and fifos are rejected)`);
+    const prefix = header.subarray(257, 262).every((b, i) => b === "ustar".charCodeAt(i)) ? cString(header.subarray(345, 500)) : "";
+    const name = cString(header.subarray(0, 100));
+    const rawPath = this.#pendingPax?.get("path") ?? this.#pendingLongName ?? (prefix ? `${prefix}/${name}` : name);
+    const linkname = this.#pendingPax?.get("linkpath") ?? cString(header.subarray(157, 257));
+    this.#pendingPax = undefined;
+    this.#pendingLongName = undefined;
+    if (++this.#entries > this.#limits.maxEntries) {
+      throw new ArchiveError(`${TOO_LARGE} more than ${this.#limits.maxEntries} files, over the file-count limit`);
+    }
+    const { top: entryTop, rel } = splitEntryPath(rawPath, isDir);
+    this.#top ??= entryTop;
+    if (entryTop !== this.#top)
+      throw new ArchiveError("archive must contain a single top-level directory");
+    if (rel.length === 0) {
+      if (!isDir)
+        throw new ArchiveError("top-level archive entry must be a directory");
+      return this.#startBody(size, { kind: "skip", left: size });
+    }
+    const target = resolve(this.#root, ...rel);
+    if (!target.startsWith(this.#root + sep))
+      throw new ArchiveError(`archive path escapes destination: ${rawPath}`);
+    try {
+      if (isDir) {
+        mkdirSync(target, { recursive: true, mode: 493 });
+        return this.#startBody(size, { kind: "skip", left: size });
+      }
+      if (isLink) {
+        if (linkname === "" || linkname.length > MAX_PATH || /[\u0000]/.test(linkname))
+          throw new ArchiveError(`invalid symlink target: ${rawPath}`);
+        mkdirSync(dirname(target), { recursive: true, mode: 493 });
+        this.#links.push({ target, linkname });
+        return this.#startBody(size, { kind: "skip", left: size });
+      }
+      if (size > this.#limits.maxFileBytes) {
+        throw new ArchiveError(`${TOO_LARGE} ${rawPath} is ${megabytes(size)} MB, over the ${megabytes(this.#limits.maxFileBytes)} MB per-file limit`);
+      }
+      this.#bytes += size;
+      if (this.#bytes > this.#limits.maxUnpackedBytes)
+        throw new ArchiveError(unpackedCap(this.#limits));
+      mkdirSync(dirname(target), { recursive: true, mode: 493 });
+      const executable = (octal(header.subarray(100, 108), "mode") & 73) !== 0;
+      const fd = openSync(target, "wx", executable ? 493 : 420);
+      this.#startBody(size, { kind: "file", fd, left: size, path: rawPath });
+    } catch (e) {
+      if (e instanceof ArchiveError)
+        throw e;
+      throw new ArchiveError(`cannot extract ${rawPath}: ${e.message}`);
+    }
+  }
+}
+
+// runner/src/protocol.ts
+var encoder = new TextEncoder;
+function wholeCodePointEnd(log, end) {
+  if (end <= 0 || end >= log.length)
+    return end;
+  const last = log.charCodeAt(end - 1);
+  const next = log.charCodeAt(end);
+  const splitsPair = last >= 55296 && last <= 56319 && next >= 56320 && next <= 57343;
+  return splitsPair ? end - 1 : end;
+}
+
+// runner/src/toolchain.ts
+import { existsSync as existsSync2 } from "fs";
+import { join as join3 } from "path";
+var SANDBOX_GO_ROOT = "/opt/go";
+var SANDBOX_NODE_ROOT = "/opt/node";
+var SANDBOX_PYTHON_ROOT = "/opt/python";
+var RUNTIME_SPECS = {
+  go: { variable: "OPENCI_GOROOT", executable: "go" },
+  node: { variable: "OPENCI_NODE_ROOT", executable: "node" },
+  python: { variable: "OPENCI_PYTHON_ROOT", executable: "python3" }
+};
+var ELF_LOADER_PATH = "/lib64/ld-linux-x86-64.so.2";
+var LOADER_NAME = "ld-linux-x86-64.so.2";
+function toolchain(mountPoint, hostRoot, env) {
+  const elfLoader = ["lib", "lib64"].map((dir) => join3(hostRoot, dir, LOADER_NAME)).find((path) => existsSync2(path)) ?? null;
+  const libraries = elfLoader ? { LD_LIBRARY_PATH: `${mountPoint}/lib:${mountPoint}/lib64` } : {};
+  return { hostRoot, mountPoint, elfLoader, env: { PATH: `${mountPoint}/bin`, ...libraries, ...env } };
+}
+function goToolchain(goRoot, limits) {
+  return toolchain(SANDBOX_GO_ROOT, goRoot, {
+    GOROOT: SANDBOX_GO_ROOT,
+    GOCACHE: "/tmp/gocache",
+    GOPATH: "/tmp/gopath",
+    GOENV: "off",
+    GOTOOLCHAIN: "local",
+    GOPROXY: "off",
+    GOSUMDB: "off",
+    GO111MODULE: "on",
+    CGO_ENABLED: "0",
+    GOMAXPROCS: String(limits.cpus),
+    GOMEMLIMIT: String(Math.floor(limits.memoryBytes * 0.75))
+  });
+}
+function nodeToolchain(nodeRoot) {
+  return toolchain(SANDBOX_NODE_ROOT, nodeRoot, {});
+}
+function pythonToolchain(pythonRoot) {
+  return toolchain(SANDBOX_PYTHON_ROOT, pythonRoot, {
+    LANG: "C.UTF-8",
+    LC_ALL: "C.UTF-8",
+    PYTHONPATH: "/work/src:/work"
+  });
+}
+function toolchainFor(ecosystem, root, limits) {
+  switch (ecosystem) {
+    case "go":
+      return goToolchain(root, limits);
+    case "node":
+      return nodeToolchain(root);
+    case "python":
+      return pythonToolchain(root);
+  }
+}
+
+// runner/src/project.ts
+var GO_TEST_ARGV = [`${SANDBOX_GO_ROOT}/bin/go`, "test", "-count=1", "./..."];
+var NODE_TEST_ARGV = [`${SANDBOX_NODE_ROOT}/bin/node`, "--test", "--test-reporter=tap"];
+var PYTHON_DISCOVER = [
+  "import sys, unittest",
+  'sys.path[:0] = ["/work/src", "/work"]',
+  "suite = unittest.TestSuite(unittest.TestLoader().discover(start) for start in sys.argv[1:])",
+  "sys.exit(not unittest.TextTestRunner().run(suite).wasSuccessful())"
+].join(`
+`);
+var PYTHON_TEST_DIRS = ["src", "tests"];
+var isNodeTestFile = (path) => !path.includes("node_modules/") && (/^test\/[^/]+\.js$/.test(path) || /(^|\/)[^/]+\.test\.js$/.test(path));
+var pythonTestDirs = (files) => PYTHON_TEST_DIRS.filter((dir) => files.some(({ path }) => path.startsWith(`${dir}/`) && /^test[^/]*\.py$/.test(path.slice(dir.length + 1))));
+function detectProject(files) {
+  if (files.some(({ path }) => path === "go.mod"))
+    return { ecosystem: "go", argv: GO_TEST_ARGV };
+  if (files.some(({ path }) => path === "package.json") && files.some(({ path }) => isNodeTestFile(path))) {
+    return { ecosystem: "node", argv: NODE_TEST_ARGV };
+  }
+  const dirs = pythonTestDirs(files);
+  if (dirs.length > 0)
+    return { ecosystem: "python", argv: [`${SANDBOX_PYTHON_ROOT}/bin/python3`, "-I", "-c", PYTHON_DISCOVER, ...dirs] };
+  return null;
+}
+var lastCount = (pattern, log) => {
+  const matches = [...log.matchAll(pattern)];
+  return Number(matches[matches.length - 1]?.[1] ?? 0);
+};
+var NODE_TEST_FILE_PATH = /(^|\/)(?:test\/.+|[^/]*(?:\.test|[-_]test)|test-[^/]*|test)\.(?:[cm]?js)$/;
+var nodeEmptyFilePoints = (log) => [...log.matchAll(/^ok \d+ - (.+)$/gm)].filter((match) => {
+  const title = match[1] ?? "";
+  return !title.includes("node_modules/") && NODE_TEST_FILE_PATH.test(title);
+}).length;
+function passedTests(ecosystem, log) {
+  switch (ecosystem) {
+    case "go":
+      return null;
+    case "node":
+      return lastCount(/^# pass (\d+)$/gm, log) - nodeEmptyFilePoints(log);
+    case "python": {
+      const lines = log.split(`
+`);
+      let summaryIndex = -1;
+      let total = 0;
+      for (let i = lines.length - 1;i >= 0; i--) {
+        const ran = /^Ran (\d+) tests? in /.exec(lines[i] ?? "");
+        if (ran) {
+          summaryIndex = i;
+          total = Number(ran[1] ?? 0);
+          break;
+        }
+      }
+      if (summaryIndex < 0)
+        return 0;
+      for (const line of lines.slice(summaryIndex + 1)) {
+        const ok = /^OK(?: \((.*)\))?$/.exec(line);
+        if (!ok)
+          continue;
+        const excluded = [...(ok[1] ?? "").matchAll(/(?:skipped|expected failures)=(\d+)/g)].reduce((sum, m) => sum + Number(m[1]), 0);
+        return total - excluded;
+      }
+      return 0;
+    }
+  }
+}
+
+// runner/src/sandbox.ts
+import { closeSync as closeSync2, mkdirSync as mkdirSync3, mkdtempSync, openSync as openSync2, readFileSync as readFileSync4, rmSync, statfsSync } from "fs";
+import { availableParallelism } from "os";
+
+// runner/src/logcapture.ts
+function utf8CharLength(lead) {
+  if (lead < 128)
+    return 1;
+  if (lead >= 192 && lead < 224)
+    return 2;
+  if (lead >= 224 && lead < 240)
+    return 3;
+  if (lead >= 240 && lead < 248)
+    return 4;
+  return 1;
+}
+function completeUtf8PrefixLength(buf) {
+  let i = buf.length - 1;
+  while (i >= 0 && buf.length - i < 4) {
+    const byte = buf[i];
+    if (byte === undefined || (byte & 192) !== 128)
+      break;
+    i -= 1;
+  }
+  const lead = buf[i];
+  if (lead === undefined)
+    return buf.length;
+  return buf.length - i < utf8CharLength(lead) ? i : buf.length;
+}
+function utf8TailStart(buf) {
+  let i = 0;
+  while (i < buf.length) {
+    const byte = buf[i];
+    if (byte === undefined || (byte & 192) !== 128)
+      break;
+    i += 1;
+  }
+  return i;
+}
+
+class LogCapture {
+  total = 0;
+  head = [];
+  headBytes = 0;
+  tail = Buffer.alloc(0);
+  headMax;
+  tailMax;
+  constructor(max) {
+    this.headMax = Math.floor(max / 2);
+    this.tailMax = max - this.headMax;
+  }
+  push(chunk) {
+    this.total += chunk.byteLength;
+    let rest = chunk;
+    if (this.headBytes < this.headMax) {
+      const take = Math.min(this.headMax - this.headBytes, rest.byteLength);
+      this.head.push(Buffer.from(rest.subarray(0, take)));
+      this.headBytes += take;
+      rest = rest.subarray(take);
+    }
+    if (rest.byteLength > 0) {
+      this.tail = Buffer.concat([this.tail, rest]);
+      if (this.tail.byteLength > this.tailMax)
+        this.tail = this.tail.subarray(this.tail.byteLength - this.tailMax);
+    }
+  }
+  text() {
+    const dropped = this.total - this.headBytes - this.tail.byteLength;
+    if (dropped === 0)
+      return Buffer.concat([...this.head, this.tail]).toString("utf8");
+    const head = Buffer.concat(this.head);
+    const marker = `
+[... ${dropped} bytes of output truncated ...]
+`;
+    return head.subarray(0, completeUtf8PrefixLength(head)).toString("utf8") + marker + this.tail.subarray(utf8TailStart(this.tail)).toString("utf8");
+  }
+}
+
+// runner/src/procfs.ts
+import { readdirSync as readdirSync2, readFileSync as readFileSync3 } from "fs";
+function listProcesses() {
+  const children = new Map;
+  for (const entry of readdirSync2("/proc")) {
+    if (!/^\d+$/.test(entry))
+      continue;
+    try {
+      const stat = readFileSync3(`/proc/${entry}/stat`, "latin1");
+      const ppid = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
+      const siblings = children.get(ppid);
+      if (siblings)
+        siblings.push(Number(entry));
+      else
+        children.set(ppid, [Number(entry)]);
+    } catch {
+      continue;
+    }
+  }
+  return children;
+}
+function descendants(root) {
+  const children = listProcesses();
+  const found = [];
+  const queue = [root];
+  for (let pid = queue.pop();pid !== undefined; pid = queue.pop()) {
+    for (const child of children.get(pid) ?? []) {
+      found.push(child);
+      queue.push(child);
+    }
+  }
+  return found;
+}
+function residentBytes(pid) {
+  try {
+    const match = /^VmRSS:\s+(\d+) kB/m.exec(readFileSync3(`/proc/${pid}/status`, "utf8"));
+    return match ? Number(match[1]) * 1024 : 0;
+  } catch {
+    return 0;
+  }
+}
+function sigkill(pid) {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {
+    return;
+  }
+}
+
+// runner/src/rootfs.ts
+import { chmodSync, copyFileSync, existsSync as existsSync3, mkdirSync as mkdirSync2, readdirSync as readdirSync3, realpathSync as realpathSync2, writeFileSync } from "fs";
+import { basename, join as join4 } from "path";
+
+// runner/src/proxy-relay.ts
+import { createServer, isIP } from "net";
+import { connect as tlsConnect } from "tls";
+var MAX_CONNECTIONS = 256;
+var HALF_CLOSE_IDLE_MS = 60000;
+var RUN_CONNECTIONS = 32;
+var RECEIVING_MS = 1000;
+async function startProxyRelay(socketPath, target, extraCa, options = {}) {
+  const halfCloseIdleMs = options.halfCloseIdleMs ?? HALF_CLOSE_IDLE_MS;
+  const receivingMs = options.receivingMs ?? RECEIVING_MS;
+  const live = new Set;
+  const upstreams = new Set;
+  const waiting = new Map;
+  const makeRoom = () => {
+    if (upstreams.size < RUN_CONNECTIONS)
+      return;
+    let longestSilent = null;
+    let since = Infinity;
+    for (const [drop, lastDataMs] of waiting) {
+      if (lastDataMs >= since)
+        continue;
+      longestSilent = drop;
+      since = lastDataMs;
+    }
+    if (performance.now() - since >= receivingMs)
+      longestSilent?.();
+  };
+  const server = createServer({ allowHalfOpen: true }, (client) => {
+    live.add(client);
+    let upstream = null;
+    let answerTimer = null;
+    const clearAnswerTimer = () => {
+      if (answerTimer)
+        clearTimeout(answerTimer);
+      answerTimer = null;
+      waiting.delete(abort);
+    };
+    const release = () => {
+      clearAnswerTimer();
+      live.delete(client);
+      if (upstream) {
+        live.delete(upstream);
+        upstreams.delete(upstream);
+      }
+    };
+    const abort = () => {
+      clearAnswerTimer();
+      client.destroy();
+      upstream?.destroy();
+      release();
+    };
+    const waitForAnswer = (lastDataMs) => {
+      if (!upstream || upstream.destroyed)
+        return;
+      clearAnswerTimer();
+      answerTimer = setTimeout(abort, halfCloseIdleMs);
+      waiting.set(abort, lastDataMs);
+    };
+    client.on("error", abort);
+    client.on("end", () => waitForAnswer(-Infinity));
+    client.on("close", () => {
+      upstream?.destroy();
+      release();
+    });
+    makeRoom();
+    let conn;
+    try {
+      conn = tlsConnect({
+        host: target.host,
+        port: target.port,
+        ...isIP(target.host) ? {} : { servername: target.host },
+        ...extraCa ? { ca: extraCa } : {}
+      });
+    } catch {
+      abort();
+      return;
+    }
+    upstream = conn;
+    live.add(conn);
+    upstreams.add(conn);
+    conn.on("data", () => {
+      if (answerTimer)
+        waitForAnswer(performance.now());
+    });
+    conn.on("error", abort);
+    conn.on("close", () => {
+      clearAnswerTimer();
+      live.delete(conn);
+      upstreams.delete(conn);
+      if (!client.destroyed)
+        client.end();
+    });
+    conn.once("secureConnect", () => {
+      conn.write(`OPENCI1 ${target.token}
+`);
+      client.pipe(conn, { end: false });
+      conn.pipe(client);
+    });
+  });
+  server.maxConnections = MAX_CONNECTIONS;
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(socketPath, resolve);
+  });
+  return {
+    stop: () => new Promise((resolve) => {
+      server.close(() => resolve());
+      for (const socket of live)
+        socket.destroy();
+    })
+  };
+}
+var PROXY_FORWARDER_SOURCE = `const net = require("node:net");
+net.createServer({ allowHalfOpen: true }, (client) => {
+  const relay = net.connect("/run/openci-proxy.sock");
+  const abort = () => { client.destroy(); relay.destroy(); };
+  client.on("error", abort).on("close", abort);
+  relay.on("error", abort);
+  // A clean relay close ends the client's response and lets the pipe drain the queued bytes.
+  relay.on("close", () => { if (!client.destroyed) client.end(); });
+  client.pipe(relay);
+  relay.pipe(client);
+}).listen(Number(process.argv[2]), "127.0.0.1", () => require("node:fs").writeFileSync(process.argv[3], ""));
+`;
+
+// runner/src/rootfs.ts
+var SANDBOX_HELPERS = "/opt/openci";
+var SANDBOX_BUN = "/opt/bun/bin/bun";
+var PROXY_SOCKET_PATH = "/run/openci-proxy.sock";
+var PROXY_PORT = 3128;
+var PROXY_URL = `http://127.0.0.1:${PROXY_PORT}`;
+var FORWARDER_READY_FILE = "/run/openci-forwarder.ready";
+var HOST_CA_BUNDLES = ["/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt"];
+var SANDBOX_CA_BUNDLE = "/etc/ssl/certs/ca-certificates.crt";
+var DEBIAN_LIB_DIR = "usr/lib/x86_64-linux-gnu";
+var RUNTIME_MOUNTS = { go: SANDBOX_GO_ROOT, node: SANDBOX_NODE_ROOT, python: SANDBOX_PYTHON_ROOT };
+var NESTED_LAYER = ["/usr/bin/unshare", "--user", "--map-root-user", "--mount", "--", "/usr/bin/setpriv", "--bounding-set", "-all,+setfcap,+sys_admin,+net_admin", "--"];
+var NO_NESTED_NOTE = "[openci] note: \uC774 \uAE30\uAE30\uB294 \uC911\uCCA9 \uC0CC\uB4DC\uBC15\uC2A4\uB97C \uC9C0\uC6D0\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4 (this runner does not support nested sandboxes)";
+var entryScript = (nestedSandbox) => `#!/bin/bash
+if [ -S ${PROXY_SOCKET_PATH} ]; then
+  ${SANDBOX_BUN} ${SANDBOX_HELPERS}/forward.js ${PROXY_PORT} ${FORWARDER_READY_FILE} </dev/null >/dev/null 2>&1 &
+  for _ in $(seq 100); do [ -e ${FORWARDER_READY_FILE} ] && break; sleep 0.1; done
+fi
+# bwrap reads its go signal from fd 0 (--block-fd 0) and closes it: a program would get 0 for the next file it opens.
+${nestedSandbox ? "" : `echo '${NO_NESTED_NOTE}'
+`}exec ${nestedSandbox ? `${NESTED_LAYER.join(" ")} ` : ""}/bin/bash -lc "$1" </dev/null
+`;
+var run2 = async (argv, signal) => {
+  if (signal?.aborted)
+    throw new Error(`${argv[0]} aborted`);
+  const proc = Bun.spawn(argv, { stdin: "ignore", stdout: "ignore", stderr: "pipe" });
+  const onAbort = () => {
+    proc.kill("SIGKILL");
+  };
+  signal?.addEventListener("abort", onAbort, { once: true });
+  try {
+    const [err, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
+    if (signal?.aborted)
+      throw new Error(`${argv[0]} aborted`);
+    if (code !== 0)
+      throw new Error(`${argv[0]} failed: ${err.trim().slice(0, 500)}`);
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+  }
+};
+function shadowHostLibraries(runtimeRoot, mountPoint, rootDir) {
+  const debianLibs = join4(rootDir, DEBIAN_LIB_DIR);
+  return ["lib", "lib64"].flatMap((dir) => {
+    const libDir = join4(runtimeRoot, dir);
+    if (!existsSync3(libDir))
+      return [];
+    return readdirSync3(libDir).filter((name) => existsSync3(join4(debianLibs, name))).map((name) => ({ hostPath: realpathSync2(join4(debianLibs, name)), sandboxPath: `${mountPoint}/${dir}/${name}` }));
+  });
+}
+function buildJobs(cpus, memoryBytes) {
+  return Math.max(1, Math.min(cpus, Math.floor(memoryBytes / (2 * 1024 * 1024 * 1024))));
+}
+function buildJobsEnv(jobs) {
+  const n = String(jobs);
+  return { CARGO_BUILD_JOBS: n, OMP_NUM_THREADS: n };
+}
+function sandboxEnv(input, mountPoints, hasCa) {
+  const path = [...mountPoints.map((m) => `${m}/bin`), "/opt/bun/bin", "/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"].join(":");
+  const env = {
+    PATH: path,
+    HOME: "/root",
+    TMPDIR: "/tmp",
+    LANG: "C.UTF-8",
+    TERM: "dumb",
+    DEBIAN_FRONTEND: "noninteractive",
+    CI: "true",
+    GOMAXPROCS: String(input.limits.cpus),
+    GOTOOLCHAIN: "local",
+    GITHUB_REPOSITORY: input.source.repository,
+    GITHUB_SHA: input.source.sha,
+    ...buildJobsEnv(buildJobs(input.limits.cpus, input.limits.memoryBytes))
+  };
+  if (hasCa)
+    Object.assign(env, { SSL_CERT_FILE: SANDBOX_CA_BUNDLE, CURL_CA_BUNDLE: SANDBOX_CA_BUNDLE, REQUESTS_CA_BUNDLE: SANDBOX_CA_BUNDLE, GIT_SSL_CAINFO: SANDBOX_CA_BUNDLE });
+  if (input.proxySocket) {
+    const noProxy = "localhost,127.0.0.1";
+    for (const name of ["http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "CARGO_HTTP_PROXY"])
+      env[name] = PROXY_URL;
+    for (const name of ["no_proxy", "NO_PROXY"])
+      env[name] = noProxy;
+  }
+  return env;
+}
+async function prepareRootfs(input) {
+  const rootDir = join4(input.jobDir, "root");
+  const helperDir = join4(input.jobDir, "helpers");
+  mkdirSync2(rootDir);
+  await run2(["cp", "-a", "--reflink=auto", `${input.rootfs}/.`, rootDir], input.signal);
+  mkdirSync2(helperDir);
+  writeFileSync(join4(helperDir, "entry.sh"), entryScript(input.nestedSandbox));
+  writeFileSync(join4(helperDir, "forward.js"), PROXY_FORWARDER_SOURCE);
+  chmodSync(join4(helperDir, "entry.sh"), 493);
+  mkdirSync2(join4(helperDir, basename(TOOL_DIR)));
+  for (const tool of TOOL_LAUNCHERS)
+    writeFileSync(join4(helperDir, basename(TOOL_DIR), tool), TOOL_LAUNCHER, { mode: 493 });
+  const etc = join4(rootDir, "etc");
+  mkdirSync2(join4(etc, "apt/apt.conf.d"), { recursive: true });
+  mkdirSync2(join4(etc, "profile.d"), { recursive: true });
+  writeFileSync(join4(etc, "hosts"), `127.0.0.1 localhost
+::1 localhost
+`);
+  const readOnlyMounts = [{ hostPath: realpathSync2(input.bunBinary), sandboxPath: SANDBOX_BUN }, { hostPath: helperDir, sandboxPath: SANDBOX_HELPERS }];
+  const mountPoints = [];
+  for (const [ecosystem, hostRoot] of Object.entries(input.runtimes)) {
+    const mountPoint = RUNTIME_MOUNTS[ecosystem];
+    mountPoints.push(mountPoint);
+    readOnlyMounts.push({ hostPath: hostRoot, sandboxPath: mountPoint }, ...shadowHostLibraries(hostRoot, mountPoint, rootDir));
+  }
+  const pathEntries = [...mountPoints.map((m) => `${m}/bin`), "/opt/bun/bin", "$HOME/.cargo/bin", "$PATH", TOOL_DIR];
+  writeFileSync(join4(etc, "profile.d/00-openci.sh"), `export PATH="${pathEntries.join(":")}"
+`);
+  const proxyConf = input.proxySocket ? `Acquire::http::Proxy "${PROXY_URL}";
+Acquire::https::Proxy "${PROXY_URL}";
+` : "";
+  writeFileSync(join4(etc, "apt/apt.conf.d/99openci"), `${proxyConf}APT::Sandbox::User "root";
+Acquire::Retries "3";
+`);
+  const caBundle = HOST_CA_BUNDLES.find((path) => existsSync3(path));
+  if (caBundle) {
+    mkdirSync2(join4(etc, "ssl/certs"), { recursive: true });
+    copyFileSync(caBundle, join4(etc, "ssl/certs/ca-certificates.crt"));
+  }
+  return {
+    rootDir,
+    helperDir,
+    readOnlyMounts,
+    proxySocket: input.proxySocket,
+    env: sandboxEnv(input, mountPoints, caBundle !== undefined)
+  };
+}
+
+// runner/src/sandbox.ts
+class SandboxUnsupportedError extends Error {
+}
+var SANDBOX_SRC = "/work";
+var DEFAULT_TIMERS = {
+  setTimeout: (cb, ms) => setTimeout(cb, ms),
+  clearTimeout: (handle) => clearTimeout(handle)
+};
+var SETUP_TIMEOUT_MS = 1e4;
+var NESTED_USERNS_REFUSED = /bwrap: Creating new namespace failed|unshare failed: Operation not permitted|write failed \/proc\/self\/uid_map/;
+var WATCHDOG_INTERVAL_MS = 250;
+var DISK_EXHAUSTED_BYTES = 256 * 1024 * 1024;
+var CPU_LIMIT_SLACK_SEC = 10;
+var OUTPUT_KILL_FACTOR = 32;
+var NOFILE_LIMIT = 1024;
+var ROOTFS_NOFILE_LIMIT = 65536;
+var baseArgs = (env, rootIdentity) => [
+  "--json-status-fd",
+  "3",
+  "--block-fd",
+  "0",
+  "--unshare-user",
+  "--unshare-ipc",
+  "--unshare-pid",
+  "--unshare-net",
+  "--unshare-uts",
+  "--unshare-cgroup",
+  ...rootIdentity ? ["--uid", "0", "--gid", "0", "--cap-add", "CAP_SETFCAP"] : [],
+  ...rootIdentity ? [] : ["--disable-userns"],
+  "--die-with-parent",
+  "--new-session",
+  "--hostname",
+  "openci",
+  "--clearenv",
+  ...Object.entries(env).flatMap(([k, v]) => ["--setenv", k, v])
+];
+function buildRootfsBwrapArgs(srcDir, argv, rootfs) {
+  return [
+    ...baseArgs(rootfs.env, true),
+    "--bind",
+    rootfs.rootDir,
+    "/",
+    ...rootfs.readOnlyMounts.flatMap((m) => ["--ro-bind", m.hostPath, m.sandboxPath]),
+    "--bind",
+    srcDir,
+    SANDBOX_SRC,
+    ...rootfs.proxySocket ? ["--bind", rootfs.proxySocket, PROXY_SOCKET_PATH] : [],
+    "--proc",
+    "/proc",
+    "--dev",
+    "/dev",
+    "--chdir",
+    SANDBOX_SRC,
+    "--",
+    ...argv
+  ];
+}
+var PINNED_TMPFS_BYTES = 1024 * 1024 * 1024;
+function buildBwrapArgs(cfg, srcDir, argv) {
+  const { toolchain } = cfg;
+  const env = { HOME: "/tmp/home", TMPDIR: "/tmp", ...toolchain.env };
+  return [
+    ...baseArgs(env, false),
+    "--ro-bind",
+    toolchain.hostRoot,
+    toolchain.mountPoint,
+    ...toolchain.elfLoader ? ["--ro-bind", toolchain.elfLoader, ELF_LOADER_PATH] : [],
+    "--ro-bind",
+    srcDir,
+    SANDBOX_SRC,
+    "--size",
+    String(Math.min(cfg.limits.tmpBytes, PINNED_TMPFS_BYTES)),
+    "--tmpfs",
+    "/tmp",
+    "--dir",
+    "/tmp/home",
+    "--proc",
+    "/proc",
+    "--dev",
+    "/dev",
+    "--remount-ro",
+    "/",
+    "--chdir",
+    SANDBOX_SRC,
+    "--",
+    ...argv
+  ];
+}
+function cpuLimitSeconds(timeoutSec, parallelism) {
+  return timeoutSec * Math.max(1, Math.floor(parallelism)) + CPU_LIMIT_SLACK_SEC;
+}
+async function applyRlimits(cfg, pids, timeoutSec, commandMode) {
+  const { limits } = cfg;
+  const cpuLimitSec = cpuLimitSeconds(timeoutSec, Math.max(availableParallelism(), limits.cpus));
+  for (const pid of pids) {
+    const proc = Bun.spawn([
+      cfg.prlimitPath,
+      `--pid=${pid}`,
+      `--cpu=${cpuLimitSec}`,
+      ...commandMode ? [] : [`--as=${limits.memoryBytes * 2}`],
+      `--nproc=${limits.maxProcs}`,
+      `--nofile=${commandMode ? ROOTFS_NOFILE_LIMIT : NOFILE_LIMIT}`,
+      `--fsize=${limits.tmpBytes}`,
+      "--core=0"
+    ], { env: {}, stdin: "ignore", stdout: "ignore", stderr: "pipe" });
+    const [err, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
+    if (code !== 0)
+      return `prlimit failed for pid ${pid}: ${err.trim()}`;
+  }
+  return null;
+}
+function readStatus(statusFile) {
+  let childPid = null;
+  let exitCode = null;
+  for (const line of readFileSync4(statusFile, "utf8").split(`
+`)) {
+    if (!line.trim())
+      continue;
+    try {
+      const doc = JSON.parse(line);
+      if (typeof doc["child-pid"] === "number")
+        childPid = doc["child-pid"];
+      if (typeof doc["exit-code"] === "number")
+        exitCode = doc["exit-code"];
+    } catch {
+      continue;
+    }
+  }
+  return { childPid, exitCode };
+}
+function freeDiskBytes(path) {
+  const { bavail, bsize } = statfsSync(path);
+  return bavail * bsize;
+}
+function requireToolchain(cfg) {
+  if (!cfg.toolchain)
+    throw new SandboxUnsupportedError("pinned-runtime mode needs a toolchain");
+  return cfg.toolchain;
+}
+async function runInSandbox(cfg, req) {
+  if (req.deadline?.aborted)
+    return { outcome: "timeout", exitCode: null, log: "", childStarted: false };
+  const capture = new LogCapture(cfg.limits.maxLogBytes);
+  const killAt = cfg.limits.maxLogBytes * OUTPUT_KILL_FACTOR;
+  const timers = req.timers ?? DEFAULT_TIMERS;
+  const aborted = (log, childStarted) => ({ outcome: "aborted", exitCode: null, log, childStarted });
+  if (req.signal?.aborted)
+    return aborted("", false);
+  const statusFd = openSync2(req.statusFile, "w");
+  let proc;
+  try {
+    const args = req.rootfs ? buildRootfsBwrapArgs(req.srcDir, req.argv, req.rootfs) : buildBwrapArgs({ ...cfg, toolchain: requireToolchain(cfg) }, req.srcDir, req.argv);
+    proc = Bun.spawn([cfg.bwrapPath, ...args], {
+      env: {},
+      stdio: ["pipe", "pipe", "pipe", statusFd]
+    });
+  } finally {
+    closeSync2(statusFd);
+  }
+  let stopReason = null;
+  let childPid = null;
+  let abortRequested = false;
+  let lowestFreeDisk = Infinity;
+  let released = false;
+  const stop = (reason) => {
+    if (stopReason)
+      return;
+    stopReason = reason;
+    for (const pid of new Set([proc.pid, ...descendants(proc.pid), ...childPid ? [childPid] : []]))
+      sigkill(pid);
+  };
+  const onAbort = () => {
+    abortRequested = true;
+    stop("aborted");
+  };
+  req.signal?.addEventListener("abort", onAbort, { once: true });
+  if (req.signal?.aborted)
+    onAbort();
+  const onDeadline = () => stop("timeout");
+  req.deadline?.addEventListener("abort", onDeadline, { once: true });
+  if (req.deadline?.aborted)
+    onDeadline();
+  const pump = async (stream) => {
+    for await (const chunk of stream) {
+      capture.push(chunk);
+      if (capture.total > killAt)
+        stop("output");
+    }
+  };
+  const pumps = Promise.all([pump(proc.stdout), pump(proc.stderr)]);
+  const exited = () => proc.exitCode !== null || proc.signalCode !== null;
+  let setupError = null;
+  const setupDeadline = Date.now() + SETUP_TIMEOUT_MS;
+  while (!stopReason && !exited()) {
+    childPid = readStatus(req.statusFile).childPid;
+    if (childPid)
+      break;
+    if (Date.now() > setupDeadline) {
+      setupError = "sandbox did not start in time";
+      break;
+    }
+    await Bun.sleep(10);
+  }
+  let timer;
+  let watchdog;
+  if (childPid && !stopReason && !setupError) {
+    const rlimitError = await applyRlimits(cfg, [...new Set([proc.pid, childPid, ...descendants(proc.pid)])], req.timeoutSec, req.rootfs !== undefined);
+    if (rlimitError && !stopReason)
+      setupError = rlimitError;
+  }
+  if (setupError) {
+    stop("aborted");
+  } else if (childPid && !stopReason) {
+    timer = timers.setTimeout(() => stop("timeout"), req.timeoutSec * 1000);
+    watchdog = setInterval(() => {
+      const total = [proc.pid, ...descendants(proc.pid)].reduce((sum, pid) => sum + residentBytes(pid), 0);
+      if (total > cfg.limits.memoryBytes)
+        stop("memory");
+      lowestFreeDisk = Math.min(lowestFreeDisk, freeDiskBytes(cfg.workDir));
+    }, WATCHDOG_INTERVAL_MS);
+    try {
+      proc.stdin.write("go");
+      released = true;
+      await proc.stdin.end();
+    } catch {
+      stop("aborted");
+    }
+  }
+  await proc.exited;
+  await pumps;
+  if (timer !== undefined)
+    timers.clearTimeout(timer);
+  clearInterval(watchdog);
+  req.signal?.removeEventListener("abort", onAbort);
+  req.deadline?.removeEventListener("abort", onDeadline);
+  lowestFreeDisk = Math.min(lowestFreeDisk, freeDiskBytes(cfg.workDir));
+  const log = capture.text();
+  const { childPid: finalChildPid, exitCode } = readStatus(req.statusFile);
+  const childStarted = released || exitCode !== null;
+  if (abortRequested)
+    return aborted(log, childStarted);
+  if (setupError)
+    return { outcome: "setup-failed", exitCode: null, log: `${setupError}
+${log}`, childStarted };
+  if (stopReason)
+    return { outcome: stopReason, exitCode: null, log, childStarted };
+  if (exitCode === null) {
+    if (finalChildPid === null && NESTED_USERNS_REFUSED.test(log))
+      return { outcome: "nested-userns", exitCode: proc.exitCode, log, childStarted };
+    return { outcome: "setup-failed", exitCode: proc.exitCode, log, childStarted };
+  }
+  if (exitCode !== 0 && lowestFreeDisk < DISK_EXHAUSTED_BYTES)
+    return { outcome: "disk", exitCode, log, childStarted };
+  return { outcome: "exited", exitCode, log, childStarted };
+}
+
+// runner/src/source.ts
+import { Readable, Transform, Writable } from "stream";
+import { pipeline } from "stream/promises";
+import { createGunzip } from "zlib";
+class SourceError extends Error {
+}
+var OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+var REPO = /^[A-Za-z0-9._-]{1,100}$/;
+var SHA = /^[0-9a-f]{40}$/;
+var FETCH_TIMEOUT_MS = 180000;
+function parseRepoRef(repo, sha) {
+  const [owner, name, ...extra] = repo.split("/");
+  if (!owner || !name || extra.length > 0 || !OWNER.test(owner) || !REPO.test(name) || name === "." || name === "..") {
+    throw new SourceError(`invalid repository reference: ${JSON.stringify(repo)}`);
+  }
+  if (!SHA.test(sha))
+    throw new SourceError("sha must be a full 40-character lowercase hex commit id");
+  return { owner, name, sha };
+}
+function abortedError(signal) {
+  const reason = signal.reason;
+  return new SourceError(reason?.name === "TimeoutError" ? "source download aborted at the job budget" : "source download aborted");
+}
+async function* chunks(reader, signal) {
+  const onAbort = () => {
+    reader.cancel().catch(() => {});
+  };
+  signal?.addEventListener("abort", onAbort, { once: true });
+  try {
+    if (signal?.aborted)
+      onAbort();
+    for (;; ) {
+      signal?.throwIfAborted();
+      const { done, value } = await reader.read();
+      if (signal?.aborted)
+        throw abortedError(signal);
+      if (done)
+        return;
+      yield value;
+    }
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+async function fetchArchive(cfg, ref, destDir, signal) {
+  if (signal?.aborted)
+    throw abortedError(signal);
+  const url = `${cfg.archiveBase}/${ref.owner}/${ref.name}/tar.gz/${ref.sha}`;
+  const maxBytes = cfg.limits.maxArchiveBytes;
+  const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+  let res;
+  try {
+    res = await fetch(url, { redirect: "error", signal: signal ? AbortSignal.any([timeout, signal]) : timeout, headers: { "user-agent": "openci-runner" } });
+  } catch (e) {
+    if (signal?.aborted)
+      throw abortedError(signal);
+    throw new SourceError(`source download failed: ${e.message}`);
+  }
+  if (res.status !== 200 || !res.body) {
+    await res.body?.cancel().catch(() => {});
+    throw new SourceError(`source download returned HTTP ${res.status}`);
+  }
+  const declared = Number(res.headers.get("content-length") ?? 0);
+  if (declared > maxBytes) {
+    await res.body.cancel().catch(() => {});
+    throw new SourceError(`${TOO_LARGE} ${megabytes(declared)} MB compressed, over the ${megabytes(maxBytes)} MB download limit`);
+  }
+  const reader = res.body.getReader();
+  const extractor = new TarExtractor(destDir, cfg.limits);
+  let received = 0;
+  const capped = new Transform({
+    transform(chunk, _encoding, done) {
+      received += chunk.byteLength;
+      if (received > maxBytes)
+        done(new SourceError(`${TOO_LARGE} more than ${megabytes(maxBytes)} MB compressed, over the download limit`));
+      else
+        done(null, chunk);
+    }
+  });
+  const sink = new Writable({
+    write(chunk, _encoding, done) {
+      try {
+        extractor.push(chunk);
+        done();
+      } catch (e) {
+        done(e);
+      }
+    }
+  });
+  try {
+    await pipeline(Readable.from(chunks(reader, signal)), capped, createGunzip(), sink);
+    extractor.end();
+  } catch (e) {
+    if (signal?.aborted)
+      throw abortedError(signal);
+    if (e instanceof SourceError || e instanceof ArchiveError)
+      throw e;
+    const code = e.code;
+    if (typeof code === "string" && code.startsWith("Z_"))
+      throw new ArchiveError(`archive is not valid gzip: ${e.message}`);
+    throw new SourceError(`source download failed: ${e.message}`);
+  } finally {
+    extractor.abort();
+    await reader.cancel().catch(() => {});
+  }
+}
+
+// runner/src/job.ts
+var NOTE = "[openci-runner]";
+var MAX_NOTE_CHARS = 200;
+function withNote(status, log, note) {
+  const line = note.split(`
+`)[0];
+  const clipped = line.length > MAX_NOTE_CHARS ? `${line.slice(0, wholeCodePointEnd(line, MAX_NOTE_CHARS - 1))}\u2026` : line;
+  return { status, log: `${log}${log === "" || log.endsWith(`
+`) ? "" : `
+`}${NOTE} ${clipped}
+` };
+}
+function toJobResult(result, timeoutSec, memoryBytes) {
+  switch (result.outcome) {
+    case "exited":
+      return { status: result.exitCode === 0 ? "passed" : "failed", log: result.log };
+    case "timeout":
+      return withNote("failed", result.log, `timed out after ${timeoutSec}s`);
+    case "memory":
+      return { ...withNote("failed", result.log, `memory limit of ${memoryBytes} bytes exceeded`), limit: "memory" };
+    case "disk":
+      return { ...withNote("failed", result.log, "the runner's disk filled up"), limit: "disk" };
+    case "nested-userns":
+      return { ...withNote("failed", result.log, "user namespaces are blocked on this host"), limit: "nested-userns" };
+    case "output":
+      return withNote("failed", result.log, "output limit exceeded");
+    case "aborted":
+      return withNote("error", result.log, "worker aborted the job");
+    case "setup-failed":
+      return withNote("error", result.log, "sandbox setup failed");
+  }
+}
+
+// runner/src/budget.ts
+var budgetSpent = (budgetSec, elapsedSec, phase) => withNote("error", "", `${TOO_LARGE} ${phase} took ${Math.round(elapsedSec)}s of the ${budgetSec}s job budget`);
+
+// runner/src/command-job.ts
+import { join as join5 } from "path";
+
+// runner/src/direct-net.ts
+import { lookup } from "dns/promises";
+import { isIP as isIP2, isIPv4, isIPv6, connect, createServer as createServer2 } from "net";
+import { networkInterfaces } from "os";
+var DENY_PORTS = new Set([25, 465, 587, 2525, 3333, 3334, 3335, 4444, 5555, 7777, 8888, 9999, 14433, 14444, 45560, 45700]);
+var DENY_DOMAINS = [
+  "nanopool.org",
+  "supportxmr.com",
+  "minexmr.com",
+  "moneroocean.stream",
+  "hashvault.pro",
+  "herominers.com",
+  "2miners.com",
+  "f2pool.com",
+  "nicehash.com",
+  "unmineable.com",
+  "c3pool.com",
+  "xmrpool.eu",
+  "minergate.com",
+  "ethermine.org",
+  "viabtc.com",
+  "antpool.com",
+  "poolin.com",
+  "kryptex.network",
+  "zpool.ca",
+  "mining-dutch.nl"
+];
+var DEFAULT_MAX_CONNECTIONS = 256;
+var DEFAULT_MAX_BYTES = 32 * 1024 ** 3;
+var DEFAULT_IDLE_MS = 300000;
+var DEFAULT_CONNECT_TIMEOUT_MS = 30000;
+var GRACEFUL_END_MS = 5000;
+var HALF_CLOSE_IDLE_MS2 = 60000;
+var MAX_HEAD_BYTES = 16 * 1024;
+function v4Bytes(ip) {
+  return ip.split(".").map(Number);
+}
+function inV4(b, base, bits) {
+  const target = v4Bytes(base);
+  let left = bits;
+  for (let i = 0;i < 4 && left > 0; i++, left -= 8) {
+    const mask = left >= 8 ? 255 : 255 << 8 - left & 255;
+    if (((b[i] ?? 0) & mask) !== ((target[i] ?? 0) & mask))
+      return false;
+  }
+  return true;
+}
+var V4_BLOCKED = [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
+  ["192.88.99.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4]
+];
+function v6Bytes(raw) {
+  let text = raw.split("%")[0];
+  const dotted = /(\d+\.\d+\.\d+\.\d+)$/.exec(text);
+  if (dotted) {
+    if (!isIPv4(dotted[1]))
+      return null;
+    const [a, b, c, d] = v4Bytes(dotted[1]);
+    text = text.slice(0, dotted.index) + (a << 8 | b).toString(16) + ":" + (c << 8 | d).toString(16);
+  }
+  const halves = text.split("::");
+  if (halves.length > 2)
+    return null;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const fill = 8 - head.length - tail.length;
+  if (halves.length === 2 ? fill < 1 : fill !== 0)
+    return null;
+  const groups = [...head, ...Array(halves.length === 2 ? fill : 0).fill("0"), ...tail];
+  const out = [];
+  for (const g of groups) {
+    if (!/^[0-9a-f]{1,4}$/i.test(g))
+      return null;
+    const n = parseInt(g, 16);
+    out.push(n >> 8, n & 255);
+  }
+  return out.length === 16 ? out : null;
+}
+function inV6(b, prefix, bits) {
+  for (let i = 0;i * 8 < bits; i++) {
+    const left = bits - i * 8;
+    const mask = left >= 8 ? 255 : 255 << 8 - left & 255;
+    if (((b[i] ?? 0) & mask) !== ((prefix[i] ?? 0) & mask))
+      return false;
+  }
+  return true;
+}
+var g = (...groups) => groups.flatMap((n) => [n >> 8, n & 255]);
+var V6_BLOCKED = [
+  [g(0), 8],
+  [g(100, 65435), 32],
+  [g(256), 64],
+  [g(256, 0, 0, 1), 64],
+  [g(24320), 16],
+  [g(8193), 23],
+  [g(8193, 3512), 32],
+  [g(8194), 16],
+  [g(16383), 20],
+  [g(64512), 7],
+  [g(65152), 10],
+  [g(65216), 10],
+  [g(65280), 8]
+];
+function blockedV4(b) {
+  return V4_BLOCKED.some(([base, bits]) => inV4(b, base, bits));
+}
+function blockedAddress(ip) {
+  if (isIPv4(ip))
+    return blockedV4(v4Bytes(ip));
+  if (isIPv6(ip)) {
+    const b = v6Bytes(ip);
+    if (!b)
+      return true;
+    const tail = b.slice(12);
+    const mapped = b.slice(0, 10).every((n) => n === 0) && b[10] === 255 && b[11] === 255;
+    const compatible = b.slice(0, 12).every((n) => n === 0);
+    if (mapped)
+      return blockedV4(tail);
+    if (compatible)
+      return tail.every((n) => n === 0) || tail.join(".") === "0.0.0.1" || blockedV4(tail);
+    return V6_BLOCKED.some(([prefix, bits]) => inV6(b, prefix, bits));
+  }
+  return false;
+}
+function addressKey(ip) {
+  const text = ip.split("%")[0].trim();
+  if (isIPv4(text))
+    return `4:${v4Bytes(text).join(".")}`;
+  if (!isIPv6(text))
+    return null;
+  const b = v6Bytes(text);
+  if (!b)
+    return null;
+  const mapped = b.slice(0, 10).every((n) => n === 0) && b[10] === 255 && b[11] === 255;
+  return mapped ? `4:${b.slice(12).join(".")}` : `6:${b.join(".")}`;
+}
+function hostAddressMatcher(addresses) {
+  const keys = new Set;
+  for (const address of addresses) {
+    const key = addressKey(address);
+    if (key !== null)
+      keys.add(key);
+  }
+  return (ip) => {
+    const key = addressKey(ip);
+    return key !== null && keys.has(key);
+  };
+}
+function interfaceAddresses() {
+  const out = [];
+  for (const entries of Object.values(networkInterfaces())) {
+    for (const entry of entries ?? [])
+      if (entry?.address)
+        out.push(entry.address);
+  }
+  return out;
+}
+function addressRefusal(ip, hostBlocked) {
+  if (hostBlocked(ip))
+    return "runner host address";
+  return blockedAddress(ip) ? "private or metadata address" : null;
+}
+function deniedTarget(host, port) {
+  const name = host.toLowerCase().replace(/\.$/, "");
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    return "bad port";
+  if (DENY_PORTS.has(port))
+    return `port ${port} is blocked`;
+  if (DENY_DOMAINS.some((d) => name === d || name.endsWith(`.${d}`)))
+    return "mining pool";
+  if (isIP2(name) && blockedAddress(name))
+    return "private or metadata address";
+  return null;
+}
+function parseHostPort(text, defaultPort) {
+  const m = /^\[([0-9a-fA-F:.]+)\](?::(\d+))?$/.exec(text) ?? /^([^:\s/]+)(?::(\d+))?$/.exec(text);
+  return m ? { host: m[1], port: m[2] ? Number(m[2]) : defaultPort } : null;
+}
+async function startDirectNet(socketPath, options = {}) {
+  const maxConnections = options.maxConnections ?? DEFAULT_MAX_CONNECTIONS;
+  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  const idleMs = options.idleMs ?? DEFAULT_IDLE_MS;
+  const halfCloseIdleMs = Math.min(idleMs, options.halfCloseIdleMs ?? HALF_CLOSE_IDLE_MS2);
+  const connectTimeoutMs = options.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS;
+  const resolveHost = options.resolve ?? (async (host) => (await lookup(host)).address);
+  const hostBlocked = hostAddressMatcher(options.hostAddresses ?? interfaceAddresses());
+  const injectedBlock = options.isBlocked;
+  const addressRefused = injectedBlock ? (ip) => injectedBlock(ip) ? "private or metadata address" : null : (ip) => addressRefusal(ip, hostBlocked);
+  const live = new Set;
+  let active = 0;
+  let totalBytes = 0;
+  const open = async (host, port, allowHalfOpen) => {
+    const why = deniedTarget(host, port);
+    if (why)
+      return why;
+    let address;
+    try {
+      address = isIP2(host) ? host : await resolveHost(host);
+    } catch {
+      return "name does not resolve";
+    }
+    const refused = addressRefused(address);
+    if (refused)
+      return refused;
+    return await new Promise((resolve) => {
+      const socket = connect({ host: address, port, allowHalfOpen });
+      live.add(socket);
+      let settled = false;
+      let timer;
+      const settle = (result, destroySocket) => {
+        if (settled)
+          return;
+        settled = true;
+        if (timer)
+          clearTimeout(timer);
+        if (destroySocket) {
+          live.delete(socket);
+          socket.destroy();
+        }
+        resolve(result);
+      };
+      timer = setTimeout(() => settle("connection failed", true), connectTimeoutMs);
+      timer.unref?.();
+      socket.once("connect", () => settle(socket, false));
+      socket.once("error", () => settle("connection failed", true));
+      socket.once("close", () => {
+        if (!settled)
+          settle("connection failed", true);
+        else if (socket.destroyed)
+          live.delete(socket);
+      });
+    });
+  };
+  const server = createServer2({ allowHalfOpen: true }, (client) => {
+    if (active >= maxConnections) {
+      client.on("error", () => {});
+      client.destroy();
+      return;
+    }
+    active++;
+    live.add(client);
+    let closed = false;
+    let refused = false;
+    let clientPaused = false;
+    let clientEnded = false;
+    let upstream = null;
+    let head = Buffer.alloc(0);
+    let idleTimer = null;
+    let graceTimer = null;
+    const finish = () => {
+      if (closed)
+        return;
+      closed = true;
+      if (idleTimer)
+        clearTimeout(idleTimer);
+      if (graceTimer)
+        clearTimeout(graceTimer);
+      idleTimer = null;
+      graceTimer = null;
+      live.delete(client);
+      if (upstream) {
+        live.delete(upstream);
+        upstream.destroy();
+        upstream = null;
+      }
+      client.destroy();
+      active--;
+    };
+    const touch = () => {
+      if (closed)
+        return;
+      if (idleTimer)
+        clearTimeout(idleTimer);
+      idleTimer = setTimeout(finish, clientEnded ? halfCloseIdleMs : idleMs);
+      idleTimer.unref?.();
+    };
+    const refuse = (why) => {
+      if (closed || refused)
+        return;
+      refused = true;
+      client.end(`HTTP/1.1 403 Forbidden\r
+Content-Type: text/plain\r
+Connection: close\r
+\r
+OpenCI runner: ${why}
+`);
+      client.resume();
+      graceTimer = setTimeout(finish, GRACEFUL_END_MS);
+      graceTimer.unref?.();
+    };
+    const account = (n) => {
+      totalBytes += n;
+      if (totalBytes > maxBytes) {
+        finish();
+        return false;
+      }
+      return true;
+    };
+    const onClientTunnelData = (chunk) => {
+      if (closed || refused || client.destroyed || !upstream)
+        return;
+      touch();
+      if (!account(chunk.length))
+        return;
+      if (!upstream.write(chunk)) {
+        clientPaused = true;
+        client.pause();
+      }
+    };
+    const onUpstreamData = (chunk) => {
+      if (closed || client.destroyed)
+        return;
+      touch();
+      if (!account(chunk.length))
+        return;
+      if (!client.write(chunk))
+        upstream?.pause();
+    };
+    client.on("error", finish).on("close", finish);
+    if (totalBytes >= maxBytes) {
+      refuse("byte limit exceeded");
+      return;
+    }
+    touch();
+    const onData = (chunk) => {
+      if (closed || refused || client.destroyed)
+        return;
+      touch();
+      head = Buffer.concat([head, chunk]);
+      const end = head.indexOf(`\r
+\r
+`);
+      if (end < 0) {
+        if (head.length > MAX_HEAD_BYTES)
+          refuse("request head too large");
+        return;
+      }
+      if (end + 4 > MAX_HEAD_BYTES) {
+        refuse("request head too large");
+        return;
+      }
+      client.off("data", onData).off("end", finish);
+      client.on("end", () => {
+        clientEnded = true;
+        touch();
+        if (method === "CONNECT")
+          upstream?.end();
+      });
+      clientPaused = true;
+      client.pause();
+      const lines = head.subarray(0, end).toString("latin1").split(`\r
+`);
+      const [method = "", target = "", version = "HTTP/1.1"] = (lines[0] ?? "").split(" ");
+      const rest = head.subarray(end + 4);
+      (async () => {
+        let s;
+        let initial = null;
+        if (method === "CONNECT") {
+          const hp = parseHostPort(target, 443);
+          if (!hp)
+            return refuse("bad CONNECT target");
+          const opened = await open(hp.host, hp.port, true);
+          if (typeof opened === "string") {
+            if (!closed && !refused)
+              refuse(opened);
+            return;
+          }
+          s = opened;
+        } else {
+          let url;
+          try {
+            url = new URL(target);
+          } catch {
+            return refuse("only absolute-form proxy requests are accepted");
+          }
+          if (url.protocol !== "http:")
+            return refuse("only http:// URLs without CONNECT");
+          const opened = await open(url.hostname.replace(/^\[|\]$/g, ""), Number(url.port || 80), false);
+          if (typeof opened === "string") {
+            if (!closed && !refused)
+              refuse(opened);
+            return;
+          }
+          s = opened;
+          const headers = lines.slice(1).filter((l) => !/^(proxy-[a-z-]+|connection|keep-alive):/i.test(l));
+          initial = Buffer.concat([
+            Buffer.from(`${method} ${url.pathname}${url.search} ${version}\r
+${[...headers, "Connection: close"].join(`\r
+`)}\r
+\r
+`, "latin1"),
+            rest
+          ]);
+        }
+        if (closed || refused || client.destroyed || s.destroyed) {
+          live.delete(s);
+          s.destroy();
+          return;
+        }
+        upstream = s;
+        s.on("error", finish).on("close", () => {
+          if (closed)
+            return;
+          live.delete(s);
+          upstream = null;
+          touch();
+          client.resume();
+          client.end();
+        });
+        s.on("data", onUpstreamData);
+        if (method === "CONNECT")
+          s.on("end", () => client.end());
+        s.on("drain", () => {
+          if (!closed && clientPaused) {
+            clientPaused = false;
+            client.resume();
+          }
+        });
+        client.on("drain", () => {
+          if (!closed)
+            upstream?.resume();
+        });
+        client.on("data", onClientTunnelData);
+        let blocked = false;
+        if (method === "CONNECT") {
+          client.write(`HTTP/1.1 200 Connection established\r
+\r
+`);
+          if (rest.length > 0) {
+            touch();
+            if (!account(rest.length))
+              return;
+            blocked = !s.write(rest);
+          }
+        } else if (initial) {
+          touch();
+          if (!account(initial.length))
+            return;
+          blocked = !s.write(initial);
+        }
+        if (clientEnded && method === "CONNECT")
+          s.end();
+        if (!blocked && !closed) {
+          clientPaused = false;
+          client.resume();
+        }
+      })();
+    };
+    client.on("data", onData).on("end", finish);
+  });
+  server.maxConnections = maxConnections;
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(socketPath, resolve);
+  });
+  return {
+    stop: () => new Promise((resolve) => {
+      server.close(() => resolve());
+      for (const socket of [...live])
+        socket.destroy();
+    })
+  };
+}
+
+// runner/src/command-job.ts
+async function runCommandJob(cfg, job) {
+  if (!cfg.rootfs)
+    return withNote("error", "", "OPENCI_ROOTFS is not set, so command mode cannot run");
+  const proxySocket = cfg.proxy ? join5(job.jobDir, "proxy.sock") : null;
+  const prepSignal = job.budget && job.signal ? AbortSignal.any([job.signal, job.budget.signal]) : job.budget?.signal ?? job.signal;
+  let relay = null;
+  try {
+    const rootfs = await prepareRootfs({ jobDir: job.jobDir, rootfs: cfg.rootfs, runtimes: cfg.runtimes, bunBinary: process.execPath, proxySocket, nestedSandbox: cfg.nestedSandbox, source: job.source, limits: cfg.limits, signal: prepSignal });
+    if (cfg.proxy && proxySocket)
+      relay = cfg.proxy === "direct" ? await startDirectNet(proxySocket) : await startProxyRelay(proxySocket, cfg.proxy);
+    let timeoutSec = job.timeoutSec;
+    if (job.budget) {
+      const spentSec = job.budget.totalSec - job.budget.remainingSec();
+      timeoutSec = Math.min(job.timeoutSec, Math.floor(job.budget.totalSec - spentSec));
+      if (timeoutSec < 1)
+        return budgetSpent(job.budget.totalSec, spentSec, "preparing the sandbox");
+    }
+    const result = await runInSandbox({ bwrapPath: cfg.bwrapPath, prlimitPath: cfg.prlimitPath, workDir: cfg.workDir, limits: cfg.limits }, { srcDir: job.srcDir, statusFile: join5(job.jobDir, "status.jsonl"), argv: ["/bin/bash", `${SANDBOX_HELPERS}/entry.sh`, job.command], timeoutSec, signal: job.signal, deadline: job.budget?.signal, rootfs, timers: job.timers });
+    if (result.outcome === "timeout" && result.childStarted === false && job.budget?.signal.aborted) {
+      return budgetSpent(job.budget.totalSec, job.budget.totalSec - job.budget.remainingSec(), "preparing the sandbox");
+    }
+    return toJobResult(result, timeoutSec, cfg.limits.memoryBytes);
+  } catch (e) {
+    if (job.budget?.signal.aborted)
+      return budgetSpent(job.budget.totalSec, job.budget.totalSec - job.budget.remainingSec(), "preparing the sandbox");
+    if (prepSignal?.aborted)
+      return withNote("error", "", "worker aborted the job");
+    throw e;
+  } finally {
+    await relay?.stop();
+  }
+}
+
+// runner/src/scan.ts
+import { readFileSync as readFileSync5 } from "fs";
+import { basename as basename2, extname, join as join6 } from "path";
+var CONTENT_RULES = [
+  { rule: "mining:stratum-url", pattern: /stratum2?\+(?:tcp|ssl|tls):\/\//i },
+  { rule: "mining:miner-software", pattern: /\b(?:xmrig|cpuminer(?:-multi|-opt)?|cgminer|bfgminer|ethminer|nbminer|phoenixminer|lolminer|minerd|cryptonight|coinhive|coin-hive|cryptoloot|jsecoin)\b/i },
+  { rule: "mining:donate-level", pattern: /--donate-level|donate-level/i },
+  { rule: "mining:pool-domain", pattern: /\b(?:minexmr|supportxmr|nanopool|f2pool|2miners|hashvault|moneroocean|ethermine|unmineable)\.(?:com|org|net|to|io)\b/i },
+  { rule: "mining:monero-address", pattern: /\b4[0-9AB][1-9A-HJ-NP-Za-km-z]{93}\b/ },
+  { rule: "proxy:bandwidth-resale", pattern: /\b(?:honeygain|repocket|peer2profit|packetstream|earnapp|traffmonetizer|proxyrack|iproyal)\b/i },
+  { rule: "proxy:tunnel-or-proxy-server", pattern: /\b(?:3proxy|shadowsocks|v2ray|xray-core|trojan-go|hysteria2?|frpc|frps|ngrok|rathole|proxychains)\b/i },
+  { rule: "proxy:open-proxy-tooling", pattern: /\bopen[\s_-]*proxy[\s_-]*(?:list|scanner|checker)\b|\bproxy[\s_-]*(?:scraper|checker)\b/i },
+  { rule: "spam:bulk-sender", pattern: /\b(?:mass|bulk)[\s_-]*(?:e-?mail|mail|sms)[\s_-]*(?:sender|mailer|blaster|spammer)\b/i },
+  { rule: "spam:bomber-or-harvester", pattern: /\b(?:e-?mail|sms|mail)[\s_-]*(?:spammer|bomber|bomb|flooder|harvester)\b/i },
+  { rule: "spam:spam-tool", pattern: /\bspam[\s_-]*(?:bot|tool|sender|kit)\b|\b(?:fake|bot)[\s_-]*(?:followers|likes|subscribers|views)\b/i }
+];
+var MINER_FILE_NAME = /(?:^|[_.-])(?:xmrig|minerd|cpuminer)/i;
+var DOC_EXTENSIONS = new Set([".md", ".markdown", ".rst", ".txt", ".adoc"]);
+var ELF_MAGIC = "\x7FELF";
+var BINARY_SNIFF_BYTES = 8000;
+var MAX_FINDINGS = 10;
+function scanTree(root, files) {
+  const findings = [];
+  for (const file of files) {
+    if (findings.length >= MAX_FINDINGS)
+      break;
+    if (MINER_FILE_NAME.test(basename2(file.path)))
+      findings.push({ rule: "mining:miner-file-name", path: file.path });
+    const text = readFileSync5(join6(root, file.path), "latin1");
+    const elfBinary = text.startsWith(ELF_MAGIC);
+    if (!elfBinary && (DOC_EXTENSIONS.has(extname(file.path).toLowerCase()) || text.slice(0, BINARY_SNIFF_BYTES).includes("\x00")))
+      continue;
+    const hit = CONTENT_RULES.find(({ pattern }) => pattern.test(text));
+    if (hit)
+      findings.push({ rule: hit.rule, path: file.path });
+  }
+  return findings;
+}
+
+// runner/src/batch-job.ts
+var BATCH_USAGE = "usage: bun src/batch.ts owner/repo SHA timeoutSec";
+function parseBatchArgs(argv, maxTimeoutSec) {
+  const [repo, sha, timeout, ...extra] = argv;
+  if (repo === undefined || sha === undefined || timeout === undefined || extra.length > 0)
+    throw new SourceError(BATCH_USAGE);
+  const timeoutSec = /^[0-9]{1,6}$/.test(timeout) ? Number(timeout) : 0;
+  if (timeoutSec < 1 || timeoutSec > maxTimeoutSec)
+    throw new SourceError(`timeoutSec must be an integer in 1..${maxTimeoutSec}`);
+  return { ref: parseRepoRef(repo, sha), timeoutSec };
+}
+function testTimeoutSec(requestedSec, jobBudgetSec, elapsedSec) {
+  return jobBudgetSec > 0 ? Math.min(requestedSec, Math.floor(jobBudgetSec - elapsedSec)) : requestedSec;
+}
+var NO_LAYOUT = "no-tests: nothing to run. Add .openci.yml with `command: <shell command>` at the repository root (auto-detection needs go.mod, package.json/Python tests, a Makefile test target, or a repo workflow)";
+var GO_OFFLINE = /module lookup disabled by GOPROXY=off|missing go\.sum entry for module/;
+var NEEDS_DOWNLOADS = "no supported test layout: dependencies must be downloaded, which the offline template does not do yet";
+var GO_TOOLCHAIN_TOO_NEW = /go: go\.(?:mod|work) requires go >= \S+ \(running go [^;]+; GOTOOLCHAIN=local\)/;
+var NEEDS_NEWER_GO = "no supported test layout: go.mod or go.work requires a newer Go than the offline template's pinned toolchain";
+var NEEDS_BIGGER = "no supported test layout: needs a bigger runner (the build ran out of memory on this one)";
+var GB = 1024 ** 3;
+var RUST_COMMAND = /\b(?:cargo|rustup)\b/;
+function requiredDiskBytes(command, files, sourceBytes) {
+  const rust = RUST_COMMAND.test(command) || files.some(({ path }) => path === "Cargo.toml");
+  return 2 * GB + 2 * sourceBytes + (rust ? 8 * GB : 0);
+}
+var NOT_ENOUGH_DISK = "not enough free disk on this OpenCI runner";
+var DISK_FILLED = `${NOT_ENOUGH_DISK} (it filled up during the run)`;
+var tooLittleDisk = (needed, free) => `${NOT_ENOUGH_DISK} (the job needs about ${Math.ceil(needed / GB)} GB, this one has ${(free / GB).toFixed(1)} GB)`;
+var NO_NESTED_SANDBOX = "no supported test layout: this runner cannot start a sandbox for the job (user namespaces are blocked on the host)";
+function outOfMemory(result) {
+  if (result.status === "passed")
+    return result;
+  if (result.limit === "memory")
+    return { ...withNote("error", result.log, NEEDS_BIGGER), limit: "memory" };
+  if (result.limit === "disk")
+    return withNote("error", result.log, DISK_FILLED);
+  if (result.limit === "nested-userns")
+    return withNote("error", result.log, NO_NESTED_SANDBOX);
+  return result;
+}
+function removeJobDir(dir) {
+  try {
+    rmSync2(dir, { recursive: true, force: true });
+  } catch {
+    const reopen = (path) => {
+      chmodSync2(path, 448);
+      for (const entry of readdirSync4(path, { withFileTypes: true }))
+        if (entry.isDirectory())
+          reopen(join7(path, entry.name));
+    };
+    reopen(dir);
+    rmSync2(dir, { recursive: true, force: true });
+  }
+}
+async function runProject(cfg, plan, root, job) {
+  const { budget, ...sandboxJob } = job;
+  const sandbox = { bwrapPath: cfg.bwrapPath, prlimitPath: cfg.prlimitPath, workDir: cfg.workDir, limits: cfg.limits, toolchain: toolchainFor(plan.ecosystem, root, cfg.limits) };
+  const sandboxResult = await runInSandbox(sandbox, { ...sandboxJob, argv: plan.argv, deadline: budget?.signal });
+  if (sandboxResult.outcome === "timeout" && sandboxResult.childStarted === false && budget?.signal.aborted) {
+    return budgetSpent(budget.totalSec, budget.totalSec - budget.remainingSec(), "setting up and running the tests");
+  }
+  const result = toJobResult(sandboxResult, job.timeoutSec, cfg.limits.memoryBytes);
+  const passed = passedTests(plan.ecosystem, result.log);
+  if (result.status === "passed" && passed !== null && passed < 1)
+    return withNote("failed", result.log, "no passing tests were executed");
+  if (sandboxResult.outcome === "exited" && result.status === "failed" && plan.ecosystem === "go") {
+    if (GO_OFFLINE.test(result.log))
+      return withNote("error", result.log, NEEDS_DOWNLOADS);
+    if (GO_TOOLCHAIN_TOO_NEW.test(result.log))
+      return withNote("error", result.log, NEEDS_NEWER_GO);
+  }
+  return result;
+}
+async function runBatchJob(cfg, req, signal) {
+  let jobDir;
+  let scanNote = "";
+  const noted = (r) => scanNote ? { ...r, log: scanNote + r.log } : r;
+  const started = performance.now();
+  const elapsedSec = () => (performance.now() - started) / 1000;
+  const budget = cfg.jobBudgetSec > 0 ? { signal: AbortSignal.timeout(cfg.jobBudgetSec * 1000), remainingSec: () => cfg.jobBudgetSec - elapsedSec(), totalSec: cfg.jobBudgetSec } : undefined;
+  try {
+    const dir = jobDir = mkdtempSync2(join7(cfg.workDir, "job-"));
+    const srcDir = join7(dir, "src");
+    try {
+      await fetchArchive(cfg, req.ref, srcDir, budget?.signal);
+    } catch (e) {
+      if (!budget?.signal.aborted)
+        throw e;
+      return noted(budgetSpent(cfg.jobBudgetSec, elapsedSec(), "downloading and unpacking"));
+    }
+    const files = listTree(srcDir);
+    const findings = scanTree(srcDir, files);
+    scanNote = findings.length > 0 ? `[openci-runner] policy scan findings (recorded, not blocking): ${findings.map((f) => `${f.rule} in ${f.path}`).join("; ")}
+` : "";
+    const explicit = chooseCommand(srcDir, files, req.command);
+    const detected = explicit === null ? detectProject(files) : null;
+    const goOnline = detected?.ecosystem === "go" && cfg.proxy !== null && files.some(({ path }) => path === "go.sum");
+    const plan = goOnline ? null : detected;
+    const source = { sha: req.ref.sha, repository: `${req.ref.owner}/${req.ref.name}` };
+    const derive = () => deriveCommand(srcDir, files, source);
+    const command = explicit ?? (plan ? null : derive() ?? (goOnline ? "go test ./..." : null));
+    const inCommandMode = async (command, timeoutSec) => {
+      const free = freeDiskBytes(cfg.workDir);
+      const needed = requiredDiskBytes(command, files, files.reduce((sum, { path }) => sum + statSync3(join7(srcDir, path)).size, 0));
+      if (free < needed)
+        return withNote("error", "", tooLittleDisk(needed, free));
+      return runCommandJob(cfg, { jobDir: dir, srcDir, command, source, timeoutSec, signal, budget });
+    };
+    let run;
+    if (command !== null) {
+      run = (timeoutSec) => inCommandMode(command, timeoutSec);
+    } else {
+      if (!plan)
+        return noted(withNote("error", "", NO_LAYOUT));
+      const root = cfg.runtimes[plan.ecosystem];
+      if (!root)
+        return noted(withNote("error", "", `${RUNTIME_SPECS[plan.ecosystem].variable} is not set, so ${plan.ecosystem} projects cannot run`));
+      run = (timeoutSec) => runProject(cfg, plan, root, { statusFile: join7(dir, "status.jsonl"), srcDir, timeoutSec, signal, budget });
+    }
+    const elapsed = elapsedSec();
+    const timeoutSec = testTimeoutSec(req.timeoutSec, cfg.jobBudgetSec, elapsed);
+    if (timeoutSec < 1)
+      return noted(budgetSpent(cfg.jobBudgetSec, elapsed, "downloading and unpacking"));
+    const result = await run(timeoutSec);
+    if (command === null && cfg.proxy && result.log.endsWith(`${NEEDS_DOWNLOADS}
+`)) {
+      const fallback = derive() ?? "go test ./...";
+      const left = testTimeoutSec(req.timeoutSec, cfg.jobBudgetSec, elapsedSec());
+      if (left >= 1)
+        return noted(outOfMemory(await inCommandMode(fallback, left)));
+    }
+    return noted(outOfMemory(result));
+  } catch (e) {
+    return noted(withNote("error", "", e.message));
+  } finally {
+    if (jobDir)
+      removeJobDir(jobDir);
+  }
+}
+
+// runner/src/config.ts
+import { accessSync, constants, existsSync as existsSync4, mkdirSync as mkdirSync4, readFileSync as readFileSync6, realpathSync as realpathSync3, statSync as statSync4 } from "fs";
+import { isAbsolute, join as join8 } from "path";
+import { tmpdir } from "os";
+class ConfigError extends Error {
+}
+var MB = 1024 * 1024;
+function intEnv(env, key, def, min, max) {
+  const raw = env[key];
+  if (raw === undefined || raw === "")
+    return def;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < min || n > max)
+    throw new ConfigError(`${key} must be an integer in ${min}..${max}`);
+  return n;
+}
+function parseBase(raw, key) {
+  if (raw.includes("?") || raw.includes("#"))
+    throw new ConfigError(`${key} must not contain credentials, query or fragment`);
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new ConfigError(`${key} is not a valid URL`);
+  }
+  const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback))
+    throw new ConfigError(`${key} must be https (http only for loopback)`);
+  if (url.username || url.password || url.search || url.hash)
+    throw new ConfigError(`${key} must not contain credentials, query or fragment`);
+  return url.href.replace(/\/+$/, "");
+}
+function requireExecutable(path, key) {
+  const invalid = () => new ConfigError(`${key} must be an absolute path to an executable regular file`);
+  if (!isAbsolute(path))
+    throw invalid();
+  let st;
+  try {
+    st = statSync4(path);
+  } catch {
+    throw invalid();
+  }
+  if (!st.isFile())
+    throw invalid();
+  try {
+    accessSync(path, constants.X_OK);
+  } catch {
+    throw invalid();
+  }
+  return path;
+}
+function prepareWorkDir(path) {
+  try {
+    mkdirSync4(path, { recursive: true, mode: 448 });
+  } catch (e) {
+    throw new ConfigError(`OPENCI_WORK_DIR ${path} cannot be created: ${e.message}`);
+  }
+  let st;
+  try {
+    st = statSync4(path);
+  } catch (e) {
+    throw new ConfigError(`OPENCI_WORK_DIR ${path} cannot be inspected: ${e.message}`);
+  }
+  if (!st.isDirectory() || st.uid !== process.getuid?.() || (st.mode & 63) !== 0) {
+    throw new ConfigError(`OPENCI_WORK_DIR ${path} must be a directory owned by this user with mode 0700`);
+  }
+  try {
+    return realpathSync3(path);
+  } catch (e) {
+    throw new ConfigError(`OPENCI_WORK_DIR ${path} cannot be resolved: ${e.message}`);
+  }
+}
+function runtimeRoot(raw, key, executable) {
+  if (!isAbsolute(raw) || !existsSync4(join8(raw, "bin", executable))) {
+    throw new ConfigError(`${key} must be an absolute runtime root containing bin/${executable}`);
+  }
+  return realpathSync3(raw);
+}
+function rootfsDir(raw) {
+  if (!isAbsolute(raw) || !existsSync4(join8(raw, "bin", "bash")))
+    throw new ConfigError("OPENCI_ROOTFS must be an absolute path to an extracted Debian root containing bin/bash");
+  return realpathSync3(raw);
+}
+function proxyTarget(env) {
+  const url = env.OPENCI_PROXY_URL;
+  const token = env.OPENCI_PROXY_TOKEN;
+  if (!url || !token)
+    return null;
+  const match = /^tls:\/\/([A-Za-z0-9.-]{1,253}):([0-9]{1,5})$/.exec(url);
+  const port = Number(match?.[2]);
+  if (!match || port < 1 || port > 65535)
+    throw new ConfigError("OPENCI_PROXY_URL must look like tls://host:port");
+  if (!/^[A-Za-z0-9._-]{1,256}$/.test(token))
+    throw new ConfigError("OPENCI_PROXY_TOKEN has an invalid format");
+  return { host: match[1], port, token };
+}
+function loadSandboxEnv(env) {
+  const uid = process.getuid?.() ?? 0;
+  const memoryMb = intEnv(env, "OPENCI_MEM_MB", 2048, 256, 65536);
+  return {
+    bwrapPath: requireExecutable(env.OPENCI_BWRAP || "/usr/bin/bwrap", "OPENCI_BWRAP"),
+    prlimitPath: requireExecutable(env.OPENCI_PRLIMIT || "/usr/bin/prlimit", "OPENCI_PRLIMIT"),
+    workDir: prepareWorkDir(env.OPENCI_WORK_DIR || join8(tmpdir(), `openci-runner-${uid}`)),
+    archiveBase: parseBase(env.OPENCI_ARCHIVE_BASE || "https://codeload.github.com", "OPENCI_ARCHIVE_BASE"),
+    limits: {
+      maxArchiveBytes: intEnv(env, "OPENCI_MAX_ARCHIVE_MB", 20, 1, 1024) * MB,
+      maxUnpackedBytes: intEnv(env, "OPENCI_MAX_UNPACKED_MB", 100, 1, 4096) * MB,
+      maxFileBytes: intEnv(env, "OPENCI_MAX_FILE_MB", 20, 1, 1024) * MB,
+      maxEntries: intEnv(env, "OPENCI_MAX_ENTRIES", 5000, 1, 1e5),
+      maxTimeoutSec: intEnv(env, "OPENCI_MAX_TIMEOUT_SEC", 600, 1, 10800),
+      memoryBytes: memoryMb * MB,
+      maxProcs: intEnv(env, "OPENCI_MAX_PROCS", 256, 16, 4096),
+      maxLogBytes: intEnv(env, "OPENCI_MAX_LOG_KB", 256, 4, 4096) * 1024,
+      tmpBytes: intEnv(env, "OPENCI_TMP_MB", 1024, 64, 20480) * MB,
+      cpus: intEnv(env, "OPENCI_CPUS", 4, 1, 64)
+    }
+  };
+}
+function loadBatchConfig(env) {
+  const runtimes = {};
+  for (const [ecosystem, { variable, executable }] of Object.entries(RUNTIME_SPECS)) {
+    const raw = env[variable];
+    if (raw)
+      runtimes[ecosystem] = runtimeRoot(raw, variable, executable);
+  }
+  return {
+    ...loadSandboxEnv(env),
+    runtimes,
+    jobBudgetSec: intEnv(env, "OPENCI_JOB_BUDGET_SEC", 0, 0, 10800),
+    rootfs: env.OPENCI_ROOTFS ? rootfsDir(env.OPENCI_ROOTFS) : null,
+    proxy: env.OPENCI_NETWORK === "direct" ? "direct" : proxyTarget(env),
+    nestedSandbox: env.OPENCI_NESTED_SANDBOX === "ok"
+  };
+}
+
+// runner/src/batch.ts
+var shutdown = new AbortController;
+for (const sig of ["SIGTERM", "SIGINT"])
+  process.once(sig, () => shutdown.abort());
+async function run3() {
+  try {
+    const cfg = loadBatchConfig(process.env);
+    const req = { ...parseBatchArgs(process.argv.slice(2), cfg.limits.maxTimeoutSec), command: decodeCommandB64(process.env.OPENCI_COMMAND_B64) };
+    return await runBatchJob(cfg, req, shutdown.signal);
+  } catch (e) {
+    return withNote("error", "", e.message);
+  }
+}
+await Bun.write(Bun.stdout, `${JSON.stringify(await run3())}
+`);
+process.exit(0);

