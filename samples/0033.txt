@@ -1,0 +1,2 @@
+S 05:32:47 used=10522 avail=5460 swap=2158 disk_used=97994 disk_free=49802 max_used=12511 max_swap=2824 max_disk=97994 psi_full10=0.46 | rustc:ferryx_lib=9767
+S 05:33:17 used=2527 avail=13455 swap=420 disk_used=99020 disk_free=48776 max_used=12511 max_swap=2824 max_disk=99558 psi_full10=0.02 | rust-lld=2906 rustc:native_terminal_composition_contract:test=272
