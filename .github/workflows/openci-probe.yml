@@ -6,14 +6,17 @@ permissions: {}
 jobs:
   probe:
     runs-on: [self-hosted, openci-probe]
-    timeout-minutes: 8
+    timeout-minutes: 6
     steps:
       - run: |
           set +e
-          df -PTm "$RUNNER_TEMP" / /data; cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns /proc/sys/kernel/unprivileged_userns_clone /proc/sys/user/max_user_namespaces; cat /proc/self/attr/current; cat /proc/self/status | grep -E 'NoNewPrivs|CapEff|Seccomp'
-          command -v bwrap || { time timeout 180 env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends bubblewrap 2>&1 | tail -5; echo "install=$?"; }
-          command -v bwrap || { time timeout 120 apt-get update -qq 2>&1 | tail -5; timeout 180 env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends bubblewrap 2>&1 | tail -5; }
-          command -v bwrap && bwrap --version; ls -l "$(command -v bwrap)"
-          for x in "--unshare-user" "--unshare-user --unshare-pid --unshare-net --unshare-ipc --unshare-uts --unshare-cgroup" "--unshare-user --unshare-pid --disable-userns"; do echo "TRY $x"; bwrap $x --ro-bind / / --proc /proc --dev /dev true; echo "rc=$?"; done
-          echo NESTED; bwrap --unshare-user --uid 0 --gid 0 --unshare-pid --unshare-net --ro-bind / / --proc /proc --dev /dev bwrap --unshare-user --unshare-pid --ro-bind / / --proc /proc --dev /dev true; echo "nested rc=$?"
-          aa-status --enabled; echo "aa=$?"; ls /etc/apparmor.d | grep -iE 'bwrap|unpriv'
+          apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends bubblewrap >/dev/null 2>&1
+          awk '$5 ~ "^/proc/" {print $5, $9, $10}' /proc/self/mountinfo
+          cat > /tmp/t.sh <<'EOF'
+          for m in $(awk '$5 ~ "^/proc/" && $5 != "/proc/sys/fs/binfmt_misc" {print $5}' /proc/self/mountinfo); do echo "umount $m"; umount "$m"; done
+          bwrap --unshare-user --unshare-pid --unshare-net --unshare-ipc --unshare-uts --unshare-cgroup --disable-userns --ro-bind / / --proc /proc --dev /dev true; echo "strict rc=$?"
+          bwrap --unshare-user --uid 0 --gid 0 --unshare-pid --unshare-net --ro-bind / / --proc /proc --dev /dev bwrap --unshare-user --unshare-pid --ro-bind / / --proc /proc --dev /dev true; echo "nested rc=$?"
+          EOF
+          unshare --mount --propagation private bash /tmp/t.sh
+          echo "host still masked:"; awk '$5 ~ "^/proc/" {print $5}' /proc/self/mountinfo
+          exit 0
