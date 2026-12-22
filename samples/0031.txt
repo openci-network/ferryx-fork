@@ -1,0 +1,11 @@
+J 2026-12-22T04:39:12+00:00 runnervmee2he outbound-proxy[1880]: {"time":"2026-12-22T04:39:12.346214601Z","level":"INFO","msg":"tunnel established","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":51310,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.established","path":"controlled","upstream":{"IP":"4.249.131.170","Port":443,"Zone":""}}
+J 2026-12-22T04:39:13+00:00 runnervmee2he outbound-proxy[1880]: {"time":"2026-12-22T04:39:13.721918625Z","level":"INFO","msg":"tunnel closed","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":51310,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.closed","path":"controlled","duration_ms":1462,"idle_ms":0,"close_reason":"peer_closed"}
+S 04:39:14 used=1960 avail=14023 swap=240 disk_used=75580 disk_free=72216 max_used=14745 max_swap=244 max_disk=75580 psi_full10=1.95 | rust-lld=1903 rustc:ferryx_relay=233
+J 2026-12-22T04:39:34+00:00 runnervmee2he systemd[1168]: Created slice session.slice - User Core Session Slice.
+J 2026-12-22T04:39:34+00:00 runnervmee2he systemd[1168]: Starting dbus.service - D-Bus User Message Bus...
+J 2026-12-22T04:39:34+00:00 runnervmee2he dbus-daemon[56337]: [session uid=1001 pid=56337 pidfd=5] AppArmor D-Bus mediation is enabled
+J 2026-12-22T04:39:34+00:00 runnervmee2he systemd[1168]: Started dbus.service - D-Bus User Message Bus.
+S 04:39:44 used=1179 avail=14804 swap=205 disk_used=75692 disk_free=72105 max_used=14745 max_swap=244 max_disk=75692 psi_full10=0.09 | ferryx_lib-ed9b=256
+J 2026-12-22T04:40:01+00:00 runnervmee2he systemd[1]: Starting sysstat-collect.service - system activity accounting tool...
+J 2026-12-22T04:40:01+00:00 runnervmee2he systemd[1]: sysstat-collect.service: Deactivated successfully.
+J 2026-12-22T04:40:01+00:00 runnervmee2he systemd[1]: Finished sysstat-collect.service - system activity accounting tool.
