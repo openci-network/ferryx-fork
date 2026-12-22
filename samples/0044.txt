@@ -1,0 +1,5 @@
+J 2026-12-22T04:52:12+00:00 runnervmee2he outbound-proxy[1880]: {"time":"2026-12-22T04:52:12.696689469Z","level":"INFO","msg":"tunnel established","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":45934,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.established","path":"controlled","upstream":{"IP":"48.200.82.113","Port":443,"Zone":""}}
+J 2026-12-22T04:52:14+00:00 runnervmee2he outbound-proxy[1880]: {"time":"2026-12-22T04:52:14.023675057Z","level":"INFO","msg":"tunnel closed","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":45934,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.closed","path":"controlled","duration_ms":1405,"idle_ms":0,"close_reason":"peer_closed"}
+S 04:52:14 used=1360 avail=14623 swap=146 disk_used=76778 disk_free=71019 max_used=14745 max_swap=244 max_disk=76778 psi_full10=0.12 | 
+S 04:52:44 used=1212 avail=14771 swap=146 disk_used=76835 disk_free=70962 max_used=14745 max_swap=244 max_disk=76835 psi_full10=0.00 | 
+J 2026-12-22T04:53:06+00:00 runnervmee2he python3[1272]: 2026-12-22T04:53:06.802145Z INFO ExtHandler ExtHandler Downloading agent manifest
