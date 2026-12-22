@@ -1,0 +1,6 @@
+J 2026-12-22T05:15:37+00:00 runnervmee2he systemd[1]: Starting systemd-tmpfiles-clean.service - Cleanup of Temporary Directories...
+J 2026-12-22T05:15:37+00:00 runnervmee2he systemd[1]: systemd-tmpfiles-clean.service: Deactivated successfully.
+J 2026-12-22T05:15:37+00:00 runnervmee2he systemd[1]: Finished systemd-tmpfiles-clean.service - Cleanup of Temporary Directories.
+J 2026-12-22T05:15:44+00:00 runnervmee2he python3[1180]: 2026-12-22T05:15:44.751139Z INFO Daemon Daemon Agent WALinuxAgent-2.16.0.2 launched with command '/usr/bin/python3 -u bin/WALinuxAgent-2.16.0.2-py3.12.egg -run-exthandlers' is successfully running
+S 05:15:47 used=1979 avail=14004 swap=0 disk_used=66478 disk_free=81318 max_used=5360 max_swap=0 max_disk=66478 psi_full10=0.00 | cargo=624
+S 05:16:17 used=1867 avail=14116 swap=0 disk_used=66606 disk_free=81190 max_used=5360 max_swap=0 max_disk=66606 psi_full10=0.00 | cargo=625
