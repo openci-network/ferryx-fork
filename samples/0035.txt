@@ -1,0 +1,2 @@
+S 05:34:47 used=1647 avail=14336 swap=0 disk_used=70961 disk_free=76836 max_used=9047 max_swap=0 max_disk=70961 psi_full10=0.00 | rustc:ssh_key=337 cargo=229
+S 05:35:17 used=1560 avail=14423 swap=0 disk_used=71140 disk_free=76656 max_used=9047 max_swap=0 max_disk=71140 psi_full10=0.00 | rustc:png=263 cargo=229
