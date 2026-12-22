@@ -1,0 +1,2 @@
+S 05:20:47 used=1833 avail=14150 swap=0 disk_used=67222 disk_free=80574 max_used=5360 max_swap=0 max_disk=67222 psi_full10=0.00 | cargo=625
+S 05:21:17 used=2395 avail=13588 swap=0 disk_used=67442 disk_free=80354 max_used=5360 max_swap=0 max_disk=67442 psi_full10=0.00 | cargo=625 zig=277 zig=246 zig=201
