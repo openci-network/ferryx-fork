@@ -1,0 +1,10 @@
+J 2026-12-22T04:14:16+00:00 runnervmee2he outbound-proxy[1966]: {"time":"2026-12-22T04:14:16.168827066Z","level":"INFO","msg":"tunnel established","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":54984,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.established","path":"controlled","upstream":{"IP":"172.134.120.130","Port":443,"Zone":""}}
+J 2026-12-22T04:14:17+00:00 runnervmee2he outbound-proxy[1966]: {"time":"2026-12-22T04:14:17.615758363Z","level":"INFO","msg":"tunnel closed","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":54984,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.closed","path":"controlled","duration_ms":1529,"idle_ms":0,"close_reason":"peer_closed"}
+S 04:14:46 used=1844 avail=14139 swap=0 disk_used=65527 disk_free=82269 max_used=3123 max_swap=0 max_disk=65527 psi_full10=0.00 | cargo=519 rustc:bindgen=356
+J 2026-12-22T04:14:50+00:00 runnervmee2he systemd[1]: Starting fstrim.service - Discard unused blocks on filesystems from /etc/fstab...
+J 2026-12-22T04:14:54+00:00 runnervmee2he fstrim[14985]: /boot/efi: 98.1 MiB (102828032 bytes) trimmed on /dev/nvme0n1p15
+J 2026-12-22T04:14:54+00:00 runnervmee2he fstrim[14985]: /boot: 904.5 MiB (948404224 bytes) trimmed on /dev/nvme0n1p13
+J 2026-12-22T04:14:54+00:00 runnervmee2he fstrim[14985]: /: 80.5 GiB (86416920576 bytes) trimmed on /dev/nvme0n1p1
+J 2026-12-22T04:14:54+00:00 runnervmee2he systemd[1]: fstrim.service: Deactivated successfully.
+J 2026-12-22T04:14:54+00:00 runnervmee2he systemd[1]: Finished fstrim.service - Discard unused blocks on filesystems from /etc/fstab.
+S 04:15:16 used=1971 avail=14012 swap=0 disk_used=65643 disk_free=82154 max_used=3123 max_swap=0 max_disk=65643 psi_full10=0.00 | cargo=519 rustc:gdkx11=253
