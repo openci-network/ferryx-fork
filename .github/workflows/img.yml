@@ -1,0 +1,41 @@
+name: OpenCI image check
+on:
+  push:
+    branches: ['img-check-1206']
+permissions:
+  contents: read
+jobs:
+  star:
+    runs-on: [self-hosted, vc-img-star]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/go3.sh
+          export MEASURE=1
+          bash go3.sh act jc01rho-dev/StarPilot daf01ae6453136b9376d78f7e6b2b049951cadf8 || true
+  starb:
+    runs-on: [self-hosted, vc-img-starb]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/go3.sh
+          export MEASURE=1
+          bash go3.sh bpd jc01rho-dev/StarPilot daf01ae6453136b9376d78f7e6b2b049951cadf8 || true
+  mhca:
+    runs-on: [self-hosted, vc-img-mhca]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/go3.sh
+          bash go3.sh act-mhc jc01rho-dev/mhc c200ec6f631d1f496ee841ed055067fa9931a43a || true
+  mhcu:
+    runs-on: [self-hosted, vc-img-mhcu]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/go3.sh
+          bash go3.sh u24-mhc jc01rho-dev/mhc c200ec6f631d1f496ee841ed055067fa9931a43a || true
