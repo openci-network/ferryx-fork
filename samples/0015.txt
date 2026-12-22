@@ -1,0 +1,8 @@
+J 2026-12-22T04:23:31+00:00 runnervmee2he outbound-proxy[2143]: {"time":"2026-12-22T04:23:31.405086432Z","level":"INFO","msg":"tunnel established","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":37978,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.established","path":"controlled","upstream":{"IP":"172.194.155.209","Port":443,"Zone":""}}
+J 2026-12-22T04:23:32+00:00 runnervmee2he outbound-proxy[2143]: {"time":"2026-12-22T04:23:32.803740161Z","level":"INFO","msg":"tunnel closed","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":37978,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.closed","path":"controlled","duration_ms":1404,"idle_ms":0,"close_reason":"peer_closed"}
+J 2026-12-22T04:23:53+00:00 runnervmee2he systemd[1]: Starting systemd-tmpfiles-clean.service - Cleanup of Temporary Directories...
+J 2026-12-22T04:23:53+00:00 runnervmee2he systemd[1]: systemd-tmpfiles-clean.service: Deactivated successfully.
+J 2026-12-22T04:23:53+00:00 runnervmee2he systemd[1]: Finished systemd-tmpfiles-clean.service - Cleanup of Temporary Directories.
+J 2026-12-22T04:23:55+00:00 runnervmee2he python3[1205]: 2026-12-22T04:23:55.129066Z INFO Daemon Daemon Agent WALinuxAgent-2.16.0.2 launched with command '/usr/bin/python3 -u bin/WALinuxAgent-2.16.0.2-py3.12.egg -run-exthandlers' is successfully running
+S 04:24:01 used=1954 avail=14029 swap=0 disk_used=66316 disk_free=81480 max_used=5350 max_swap=0 max_disk=66316 psi_full10=0.00 | cargo=627 rustc:spirv=219
+S 04:24:31 used=2119 avail=13864 swap=0 disk_used=66365 disk_free=81432 max_used=5350 max_swap=0 max_disk=66365 psi_full10=0.00 | cargo=627 rustc:sqlx_core=358
