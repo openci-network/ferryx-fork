@@ -1,0 +1,30 @@
+name: OpenCI hang test
+on:
+  push:
+    branches: ['openci-disk-hang-mxyfbxwf']
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  openci:
+    name: OpenCI
+    runs-on: [self-hosted, openci-disk-hang]
+    timeout-minutes: 25
+    steps:
+      - name: Fetch
+        run: |
+          d="$RUNNER_TEMP/openci"; rm -rf "$d"; mkdir -m 700 "$d"
+          curl -fsSL "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xz -C "$d" --strip-components=2 --wildcards '*/openci-bundle/*'
+      - name: Run tests in the sandbox
+        env:
+          OPENCI_REPO: 'jc01rho-dev/mhc'
+          OPENCI_SHA: '8eb5c2c13436d854df49c077cdf95f957e7fbdb2'
+          OPENCI_RUN_ID: '5e3440b3-8809-4bba-9453-3c2a6650b360'
+          OPENCI_TIMEOUT_SEC: '900'
+          OPENCI_COMMAND_B64: ''
+          OPENCI_PROXY_TOKEN: ''
+        run: |
+          bash "$RUNNER_TEMP/openci/diag.sh" & D=$!
+          bash "$RUNNER_TEMP/openci/run.sh"; c=$?; kill $D; exit $c
