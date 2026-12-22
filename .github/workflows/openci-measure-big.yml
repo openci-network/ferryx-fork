@@ -9,7 +9,7 @@ jobs:
   measure:
     name: measure big
     runs-on: [self-hosted, openci-ferryx-big]
-    timeout-minutes: 47
+    timeout-minutes: 56
     env:
       CMAKE_POLICY_VERSION_MINIMUM: '3.5'
       CARGO_BUILD_JOBS: '4'
@@ -40,10 +40,16 @@ jobs:
           S
           echo setup > "$RUNNER_TEMP/m/phase"
           nohup setsid bash "$RUNNER_TEMP/m/sample.sh" >/dev/null 2>&1 &
-      - uses: mlugg/setup-zig@v2
-        with:
-          version: 0.17.0
-          use-cache: false
+      - name: Zig 0.17.0 from a community mirror
+        timeout-minutes: 5
+        run: |
+          f=zig-x86_64-linux-0.17.0.tar.xz
+          for m in https://pkg.hexops.org/zig https://zig.linus.dev/zig https://zigmirror.com https://ziglang.freetls.fastly.net https://ziglang.org/download/0.17.0; do
+            echo "try $m"; curl -fsSL --connect-timeout 10 --speed-limit 200000 --speed-time 15 -o "$RUNNER_TEMP/$f" "$m/$f?source=openci" && echo "1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026  $RUNNER_TEMP/$f" | sha256sum -c && break
+            rm -f "$RUNNER_TEMP/$f"
+          done
+          mkdir -p "$RUNNER_TEMP/zig" && tar -xJf "$RUNNER_TEMP/$f" --strip-components=1 -C "$RUNNER_TEMP/zig" && rm "$RUNNER_TEMP/$f"
+          echo "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
       - name: Install Linux system dependencies
         run: |
           sudo -n --preserve-env=http_proxy,https_proxy,HTTP_PROXY,HTTPS_PROXY,DEBIAN_FRONTEND apt-get update -q
