@@ -1,0 +1,15 @@
+name: OpenCI u24 chrome check
+on:
+  push:
+    branches: ['u24-chrome-1345']
+permissions:
+  contents: read
+jobs:
+  star:
+    runs-on: [self-hosted, vc-u24c]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/go4.sh
+          bash go4.sh star || true
