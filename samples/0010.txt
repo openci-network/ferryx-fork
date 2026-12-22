@@ -1,0 +1,5 @@
+S 05:09:46 used=1784 avail=14199 swap=0 disk_used=65641 disk_free=82156 max_used=5360 max_swap=0 max_disk=65641 psi_full10=0.00 | cargo=623
+J 2026-12-22T05:10:07+00:00 runnervmee2he systemd[1]: Starting sysstat-collect.service - system activity accounting tool...
+J 2026-12-22T05:10:07+00:00 runnervmee2he systemd[1]: sysstat-collect.service: Deactivated successfully.
+J 2026-12-22T05:10:07+00:00 runnervmee2he systemd[1]: Finished sysstat-collect.service - system activity accounting tool.
+S 05:10:16 used=1807 avail=14176 swap=0 disk_used=65651 disk_free=82146 max_used=5360 max_swap=0 max_disk=65651 psi_full10=0.00 | cargo=623
