@@ -1,0 +1,2 @@
+START total=15982 swap=3071 cpu=4 disk_total=147813
+S 04:10:28 used=1726 avail=14256 swap=0 disk_used=60791 disk_free=87005 max_used=1726 max_swap=0 max_disk=60791 psi_full10=0.00 | hosted-compute-=412
