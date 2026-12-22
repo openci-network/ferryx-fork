@@ -1,0 +1,15 @@
+J 2026-12-22T04:14:53+00:00 runnervmee2he systemd[1]: Starting update-notifier-download.service - Download data for packages that failed at package install time...
+J 2026-12-22T04:14:53+00:00 runnervmee2he systemd[1]: update-notifier-download.service: Deactivated successfully.
+J 2026-12-22T04:14:53+00:00 runnervmee2he systemd[1]: Finished update-notifier-download.service - Download data for packages that failed at package install time.
+J 2026-12-22T04:14:55+00:00 runnervmee2he systemd[1387]: launchpadlib-cache-clean.service - Clean up old files in the Launchpadlib cache skipped, unmet condition check ConditionPathExists=/home/runner/.launchpadlib/api.launchpad.net/cache
+J 2026-12-22T04:14:56+00:00 runnervmee2he python3[1492]: 2026-12-22T04:14:56.949562Z INFO CollectLogsHandler ExtHandler WireServer endpoint 168.63.129.16 read from file
+J 2026-12-22T04:14:56+00:00 runnervmee2he python3[1492]: 2026-12-22T04:14:56.949728Z INFO CollectLogsHandler ExtHandler Wire server endpoint:168.63.129.16
+J 2026-12-22T04:14:56+00:00 runnervmee2he python3[1492]: 2026-12-22T04:14:56.949806Z INFO CollectLogsHandler ExtHandler Starting log collection...
+J 2026-12-22T04:14:56+00:00 runnervmee2he systemd[1]: Created slice azure-walinuxagent.slice - Slice /azure/walinuxagent.
+J 2026-12-22T04:14:56+00:00 runnervmee2he systemd[1]: Created slice azure-walinuxagent-logcollector.slice - Slice /azure/walinuxagent/logcollector.
+J 2026-12-22T04:14:56+00:00 runnervmee2he systemd[1]: Started collect-logs.scope - [systemd-run] /usr/bin/python3 -u bin/WALinuxAgent-2.16.0.2-py3.12.egg -collect-logs.
+S 04:14:58 used=1946 avail=14036 swap=0 disk_used=65553 disk_free=82243 max_used=4825 max_swap=0 max_disk=65553 psi_full10=0.00 | cargo=578 Runner.Worker=214
+J 2026-12-22T04:15:09+00:00 runnervmee2he systemd[1]: collect-logs.scope: Deactivated successfully.
+J 2026-12-22T04:15:09+00:00 runnervmee2he python3[1492]: 2026-12-22T04:15:09.817751Z INFO CollectLogsHandler ExtHandler Successfully collected logs. Archive size: 88566 b, elapsed time: 12867 ms.
+J 2026-12-22T04:15:09+00:00 runnervmee2he python3[1492]: 2026-12-22T04:15:09.830177Z INFO CollectLogsHandler ExtHandler Successfully uploaded logs.
+S 04:15:28 used=2566 avail=13416 swap=0 disk_used=65695 disk_free=82102 max_used=4825 max_swap=0 max_disk=65695 psi_full10=0.00 | rustc:gio=766 cargo=578 Runner.Worker=214
