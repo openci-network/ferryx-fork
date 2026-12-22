@@ -1,0 +1,2 @@
+S 04:56:33 used=1229 avail=14753 swap=376 disk_used=78465 disk_free=69332 max_used=15335 max_swap=3071 max_disk=79306 psi_full10=0.00 | ferryx_lib-3ebd=497
+S 04:57:03 used=1236 avail=14746 swap=376 disk_used=78465 disk_free=69332 max_used=15335 max_swap=3071 max_disk=79306 psi_full10=0.00 | ferryx_lib-3ebd=497
