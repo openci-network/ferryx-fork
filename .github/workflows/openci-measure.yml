@@ -1,0 +1,196 @@
+name: OpenCI measure
+# ferryx build-test.yml 의 rust-check(linux) 와 UI 시험을 그대로 돌리며 시간·메모리·디스크를 잰다. 캐시·sccache 없음, --no-fail-fast 추가.
+on:
+  push:
+    branches: ['openci-measure']
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: measure (cargo jobs ${{ matrix.jobs }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        jobs: ['1', '4']
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+      CARGO_BUILD_JOBS: ${{ matrix.jobs }}
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Start sampler
+        run: |
+          mkdir -p "$RUNNER_TEMP/m"
+          nproc; free -m; df -m "$GITHUB_WORKSPACE"
+          df -Pm "$GITHUB_WORKSPACE" | awk 'NR==2{print $3}' > "$RUNNER_TEMP/m/disk0"
+          cat > "$RUNNER_TEMP/m/sample.sh" <<'S'
+          while sleep 2; do
+            echo "$(date +%s) $(awk '/^MemTotal/{t=$2}/^MemAvailable/{a=$2}/^SwapTotal/{s=$2}/^SwapFree/{f=$2}END{print int((t-a)/1024), int((s-f)/1024)}' /proc/meminfo) $(df -Pm "$GITHUB_WORKSPACE" | awk 'NR==2{print $3}') $(cat "$RUNNER_TEMP/m/phase" 2>/dev/null)"
+          done >> "$RUNNER_TEMP/m/samples"
+          S
+          echo setup > "$RUNNER_TEMP/m/phase"
+          nohup setsid bash "$RUNNER_TEMP/m/sample.sh" >/dev/null 2>&1 &
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+          use-cache: false
+      - name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libasound2-dev \
+            clang \
+            libclang-dev \
+            libpipewire-0.3-dev \
+            libspa-0.2-dev \
+            libdbus-1-dev \
+            libva-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libegl-dev \
+            libgl-dev \
+            libxcb1-dev \
+            libxcb-shm0-dev \
+            libxcb-randr0-dev \
+            libxcb-xfixes0-dev \
+            libx11-dev \
+            libxext-dev \
+            libxrandr-dev \
+            libxfixes-dev \
+            libxtst-dev \
+            libxi-dev \
+            libevdev-dev \
+            libudev-dev
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: clippy, rustfmt
+          targets: x86_64-unknown-linux-gnu
+      - name: Git identity and TMPDIR
+        run: |
+          git config --global user.name "ferryx-ci"
+          git config --global user.email "ferryx-ci@users.noreply.github.com"
+          git config --global init.defaultBranch main
+          mkdir -p "$RUNNER_TEMP/ferryx-ci-tmp"
+          echo "TMPDIR=$RUNNER_TEMP/ferryx-ci-tmp" >> "$GITHUB_ENV"
+          echo "GIT_CEILING_DIRECTORIES=$RUNNER_TEMP/ferryx-ci-tmp" >> "$GITHUB_ENV"
+      - name: Frontend build and FFmpeg
+        run: |
+          echo ui-build > "$RUNNER_TEMP/m/phase"
+          bun install --frozen-lockfile || bun install
+          bun install --cwd ui --frozen-lockfile || bun install --cwd ui
+          bun run --cwd ui build
+          bun scripts/fetch-ffmpeg.mjs --target x86_64-unknown-linux-gnu
+      - name: UI tests
+        id: ui
+        continue-on-error: true
+        run: |
+          echo ui-test > "$RUNNER_TEMP/m/phase"
+          set -o pipefail
+          bun run --cwd ui test 2>&1 | tee "$RUNNER_TEMP/m/ui.log"
+      - name: Cargo check
+        run: |
+          echo cargo-check > "$RUNNER_TEMP/m/phase"
+          cargo check --manifest-path src-tauri/Cargo.toml --features server --target x86_64-unknown-linux-gnu
+      - name: Compile tests
+        run: |
+          echo cargo-compile > "$RUNNER_TEMP/m/phase"
+          cargo test --no-run --manifest-path src-tauri/Cargo.toml \
+            --target x86_64-unknown-linux-gnu \
+            --no-fail-fast --lib \
+            --test backend_hardening \
+            --test daemon_persistence_contract \
+            --test e2e_agent_workflow \
+            --test ghostty_build_contract \
+            --test ghostty_build_info_ffi \
+            --test ipc_hardening_contract \
+            --test native_terminal_capability_contract \
+            --test native_terminal_child_surface_contract \
+            --test native_terminal_composition_contract \
+            --test native_terminal_engine_contract \
+            --test native_terminal_input_boundary_contract \
+            --test native_terminal_surface_host_contract \
+            --test native_terminal_wayland_subsurface_contract \
+            --test rorca_native_contract \
+            --test session_persistence_integration \
+            --test updater_config_contract \
+            --test updater_endpoint_contract \
+            --test worktree_safety
+      - name: Run tests
+        id: rust
+        continue-on-error: true
+        run: |
+          echo cargo-test > "$RUNNER_TEMP/m/phase"
+          set -o pipefail
+          {
+          cargo test --manifest-path src-tauri/Cargo.toml \
+            --target x86_64-unknown-linux-gnu \
+            --no-fail-fast --lib \
+            --test backend_hardening \
+            --test daemon_persistence_contract \
+            --test e2e_agent_workflow \
+            --test ghostty_build_contract \
+            --test ghostty_build_info_ffi \
+            --test ipc_hardening_contract \
+            --test native_terminal_capability_contract \
+            --test native_terminal_child_surface_contract \
+            --test native_terminal_composition_contract \
+            --test native_terminal_engine_contract \
+            --test native_terminal_input_boundary_contract \
+            --test native_terminal_surface_host_contract \
+            --test native_terminal_wayland_subsurface_contract \
+            --test rorca_native_contract \
+            --test session_persistence_integration \
+            --test updater_config_contract \
+            --test updater_endpoint_contract \
+            --test worktree_safety \
+            -- --test-threads=1 \
+            --skip remote::tests::test_remote_server_health_and_lifecycle \
+            --skip remote::tests::test_headless_handover_workspace_state_selects_live_session_without_desktop_selection \
+            --skip daemon::client::tests::test_client_workspace_registration_and_remote_apis \
+            --skip terminal::tests::test_spawn_startup_command_omo \
+            --skip remote::server::machine_input_cancellation_tests:: \
+            --skip remote::tests::security::sockets::a10_pending_machine_input_is_dropped_on_disconnect_and_revoke \
+            --skip terminal::tests::a_wedged_pty_does_not_block_the_async_runtime_thread \
+            --skip ssh::direct::tests::failed_probe_distinguishes_non_utf8_and_empty_stderr \
+            --skip ssh::transport_unix::own_executable_tests::supervisor_program_survives_replacement_of_the_running_executable \
+            --skip daemon::server::identity_admission_tests:: \
+            --skip daemon::session_service::machine_tests::
+          } 2>&1 | tee "$RUNNER_TEMP/m/rust.log"
+      - name: Remote grid frame seam
+        id: seam
+        continue-on-error: true
+        run: |
+          echo seam > "$RUNNER_TEMP/m/phase"
+          bun run --cwd ui src/remote/gridFrameSeam.check.ts
+      - name: Summary
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/m"
+          echo "MEASURE ui=${{ steps.ui.outcome }} rust=${{ steps.rust.outcome }} seam=${{ steps.seam.outcome }}"
+          awk -v d0="$(cat disk0)" '{p=$5; if(!(p in s)){s[p]=$1; o[++n]=p} e[p]=$1; if($2>m[p])m[p]=$2; if($3>w[p])w[p]=$3; if($4-d0>k[p])k[p]=$4-d0} END{for(i=1;i<=n;i++){p=o[i]; printf "MEASURE phase=%s sec=%d mem_max_mb=%d swap_max_mb=%d disk_added_max_mb=%d\n",p,e[p]-s[p],m[p],w[p],k[p]}}' samples
+          grep -hE '^test result:' rust.log | sed 's/^/MEASURE rust /' || true
+          grep -hE '^test .*(FAILED|failed)$' rust.log | sed 's/^/MEASURE fail /' || true
+          tail -n 25 ui.log | sed 's/^/MEASURE ui /' || true
+          du -sm "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/src-tauri/target" ~/.cargo ~/.rustup 2>/dev/null | sed 's/^/MEASURE du /' || true
