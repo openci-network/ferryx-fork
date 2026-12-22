@@ -1,0 +1,111 @@
+S 05:02:34 used=1462 avail=14520 swap=370 disk_used=78467 disk_free=69329 max_used=15335 max_swap=3071 max_disk=79306 psi_full10=0.00 | ferryx_lib-3ebd=684
+J 2026-12-22T05:03:03+00:00 runnervmee2he sudo[96387]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1001)
+J 2026-12-22T05:03:03+00:00 runnervmee2he sudo[96387]: runner :  PWD=/home/runner/work/ferryx-fork/ferryx-fork/src-tauri ; USER=root ; COMMAND=/usr/sbin/useradd --no-create-home --shell /bin/sh fxt32eded996a20
+J 2026-12-22T05:03:03+00:00 runnervmee2he useradd[96389]: new group: name=fxt32eded996a20, GID=1002
+J 2026-12-22T05:03:03+00:00 runnervmee2he useradd[96389]: new user: name=fxt32eded996a20, UID=1002, GID=1002, home=/home/fxt32eded996a20, shell=/bin/sh, from=none
+J 2026-12-22T05:03:03+00:00 runnervmee2he sudo[96387]: pam_unix(sudo:session): session closed for user root
+J 2026-12-22T05:03:03+00:00 runnervmee2he sudo[96394]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1001)
+J 2026-12-22T05:03:03+00:00 runnervmee2he sudo[96394]: runner :  PWD=/home/runner/work/ferryx-fork/ferryx-fork/src-tauri ; USER=root ; COMMAND=/usr/sbin/chpasswd
+J 2026-12-22T05:03:03+00:00 runnervmee2he chpasswd[96396]: pam_unix(chpasswd:chauthtok): password changed for fxt32eded996a20
+J 2026-12-22T05:03:03+00:00 runnervmee2he sudo[96394]: pam_unix(sudo:session): session closed for user root
+J 2026-12-22T05:03:03+00:00 runnervmee2he sudo[96406]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1001)
+J 2026-12-22T05:03:03+00:00 runnervmee2he sudo[96406]: runner :  PWD=/home/runner/work/ferryx-fork/ferryx-fork/src-tauri ; USER=root ; COMMAND=/usr/sbin/sshd -i -e -f /home/runner/work/_temp/ferryx-ci-tmp/.tmpXUO2Ez/sshd_config
+J 2026-12-22T05:03:03+00:00 runnervmee2he sshd-session[96408]: pam_unix(sshd:session): session opened for user fxt32eded996a20(uid=1002) by fxt32eded996a20(uid=0)
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[1]: Created slice user-1002.slice - User Slice of UID 1002.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[1]: Starting user-runtime-dir@1002.service - User Runtime Directory /run/user/1002...
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd-logind[1144]: New session '4' of user 'fxt32eded996a20' with class 'user' and type 'tty'.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd-user-runtime-dir[96414]: Successfully configured disk quota for UID 1002 on /dev/shm to 6.2G
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[1]: Finished user-runtime-dir@1002.service - User Runtime Directory /run/user/1002.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[1]: Starting user@1002.service - User Manager for UID 1002...
+J 2026-12-22T05:03:03+00:00 runnervmee2he (systemd)[96416]: pam_unix(systemd-user:session): session opened for user fxt32eded996a20(uid=1002) by fxt32eded996a20(uid=0)
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd-logind[1144]: New session '5' of user 'fxt32eded996a20' with class 'manager' and type 'unspecified'.
+S 05:03:04 used=1457 avail=14525 swap=370 disk_used=78475 disk_free=69321 max_used=15335 max_swap=3071 max_disk=79306 psi_full10=0.00 | ferryx_lib-3ebd=685
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd-xdg-autostart-generator[96423]: Opening /home/runner/.config/autostart failed, ignoring: Permission denied
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96422]: quadlet-generator[96422]: open /run/user/1001/containers/systemd: permission denied
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96422]: quadlet-generator[96422]: open /home/runner/.config/containers/systemd: permission denied
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96422]: quadlet-generator[96422]: processing encountered some errors
+J 2026-12-22T05:03:03+00:00 runnervmee2he (generators)[96421]: /usr/lib/systemd/user-generators/podman-user-generator failed with exit status 1.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Queued start job for default target default.target.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Created slice app.slice - User Application Slice.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Started launchpadlib-cache-clean.timer - Clean up old files in the Launchpadlib cache.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Reached target paths.target - Paths.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Reached target timers.target - Timers.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Starting dbus.socket - D-Bus User Message Bus Socket...
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Listening on dirmngr.socket - GnuPG network certificate management daemon.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Listening on gpg-agent-browser.socket - GnuPG cryptographic agent and passphrase cache (access for web browsers).
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Listening on gpg-agent-extra.socket - GnuPG cryptographic agent and passphrase cache (restricted).
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Starting gpg-agent-ssh.socket - GnuPG cryptographic agent (ssh-agent emulation)...
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Starting gpg-agent.socket - GnuPG cryptographic agent and passphrase cache...
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Listening on keyboxd.socket - GnuPG public key management service.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Listening on pk-debconf-helper.socket - debconf communication socket.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Listening on snapd.session-agent.socket - REST API socket for snapd user session agent.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Starting ssh-agent.socket - OpenSSH Agent socket...
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Listening on systemd-ask-password.socket - Query the User Interactively for a Password.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemctl[96431]: Failed to connect to user scope bus via local transport: Operation not permitted (consider using --machine=<user>@.host --user to connect to bus of other user)
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemctl[96429]: Failed to connect to user scope bus via local transport: Operation not permitted (consider using --machine=<user>@.host --user to connect to bus of other user)
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Listening on dbus.socket - D-Bus User Message Bus Socket.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: gpg-agent.socket: Control process exited, code=exited, status=1/FAILURE
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemctl[96432]: Failed to connect to user scope bus via local transport: Operation not permitted (consider using --machine=<user>@.host --user to connect to bus of other user)
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: ssh-agent.socket: Control process exited, code=exited, status=1/FAILURE
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemctl[96439]: Failed to connect to user scope bus via local transport: Operation not permitted (consider using --machine=<user>@.host --user to connect to bus of other user)
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemctl[96440]: Failed to connect to user scope bus via local transport: Operation not permitted (consider using --machine=<user>@.host --user to connect to bus of other user)
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Listening on gpg-agent-ssh.socket - GnuPG cryptographic agent (ssh-agent emulation).
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: gpg-agent.socket: Control process exited, code=exited, status=1/FAILURE
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: gpg-agent.socket: Failed with result 'exit-code'.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Failed to listen on gpg-agent.socket - GnuPG cryptographic agent and passphrase cache.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: ssh-agent.socket: Control process exited, code=exited, status=1/FAILURE
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: ssh-agent.socket: Failed with result 'exit-code'.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Failed to listen on ssh-agent.socket - OpenSSH Agent socket.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Reached target sockets.target - Sockets.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Reached target basic.target - Basic System.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Reached target default.target - Main User Target.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[1]: Started user@1002.service - User Manager for UID 1002.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[96416]: Startup finished in 132ms.
+J 2026-12-22T05:03:03+00:00 runnervmee2he systemd[1]: Started session-4.scope - Session 4 of User fxt32eded996a20.
+J 2026-12-22T05:03:05+00:00 runnervmee2he kernel: audit: type=1400 audit(1797915785.746:196): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=96463 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+J 2026-12-22T05:03:05+00:00 runnervmee2he kernel: audit: type=1400 audit(1797915785.746:197): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=96463 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+J 2026-12-22T05:03:05+00:00 runnervmee2he kernel: audit: type=1400 audit(1797915785.746:198): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=96463 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+J 2026-12-22T05:03:05+00:00 runnervmee2he kernel: audit: type=1400 audit(1797915785.746:199): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=96463 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+J 2026-12-22T05:03:05+00:00 runnervmee2he kernel: audit: type=1400 audit(1797915785.746:200): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=96463 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+J 2026-12-22T05:03:05+00:00 runnervmee2he kernel: audit: type=1400 audit(1797915785.746:201): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=96463 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+J 2026-12-22T05:03:05+00:00 runnervmee2he sshd-session[96408]: pam_unix(sshd:session): session closed for user fxt32eded996a20
+J 2026-12-22T05:03:05+00:00 runnervmee2he sudo[96406]: pam_unix(sudo:session): session closed for user root
+J 2026-12-22T05:03:05+00:00 runnervmee2he systemd-logind[1144]: Session 4 logged out. Waiting for processes to exit.
+J 2026-12-22T05:03:05+00:00 runnervmee2he sudo[96542]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1001)
+J 2026-12-22T05:03:05+00:00 runnervmee2he sudo[96542]: runner :  PWD=/home/runner/work/ferryx-fork/ferryx-fork/src-tauri ; USER=root ; COMMAND=/usr/sbin/userdel fxt32eded996a20
+J 2026-12-22T05:03:05+00:00 runnervmee2he sudo[96542]: pam_unix(sudo:session): session closed for user root
+J 2026-12-22T05:03:07+00:00 runnervmee2he systemd[1]: session-4.scope: Deactivated successfully.
+J 2026-12-22T05:03:07+00:00 runnervmee2he systemd[1]: session-4.scope: Consumed 775ms CPU time over 3.206s wall clock time, 111.1M memory peak.
+J 2026-12-22T05:03:07+00:00 runnervmee2he systemd-logind[1144]: Removed session 4.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[1]: Stopping user@1002.service - User Manager for UID 1002...
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Activating special unit exit.target...
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Stopped target default.target - Main User Target.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Stopped target basic.target - Basic System.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Stopped target paths.target - Paths.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Stopped target sockets.target - Sockets.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Stopped target timers.target - Timers.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Stopped launchpadlib-cache-clean.timer - Clean up old files in the Launchpadlib cache.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Closed dbus.socket - D-Bus User Message Bus Socket.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Closed dirmngr.socket - GnuPG network certificate management daemon.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Closed gpg-agent-browser.socket - GnuPG cryptographic agent and passphrase cache (access for web browsers).
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Closed gpg-agent-extra.socket - GnuPG cryptographic agent and passphrase cache (restricted).
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Stopping gpg-agent-ssh.socket - GnuPG cryptographic agent (ssh-agent emulation)...
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Closed keyboxd.socket - GnuPG public key management service.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Closed pk-debconf-helper.socket - debconf communication socket.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Closed snapd.session-agent.socket - REST API socket for snapd user session agent.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Closed systemd-ask-password.socket - Query the User Interactively for a Password.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Closed gpg-agent-ssh.socket - GnuPG cryptographic agent (ssh-agent emulation).
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Removed slice app.slice - User Application Slice.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Reached target shutdown.target - Shutdown.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Finished systemd-exit.service - Exit the Session.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[96416]: Reached target exit.target - Exit the Session.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd-logind[1144]: Removed session 5.
+J 2026-12-22T05:03:17+00:00 runnervmee2he (sd-pam)[96418]: pam_unix(systemd-user:session): session closed for user fxt32eded996a20
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[1]: user@1002.service: Deactivated successfully.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[1]: Stopped user@1002.service - User Manager for UID 1002.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[1]: Stopping user-runtime-dir@1002.service - User Runtime Directory /run/user/1002...
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[1]: run-user-1002.mount: Deactivated successfully.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[1]: user-runtime-dir@1002.service: Deactivated successfully.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[1]: Stopped user-runtime-dir@1002.service - User Runtime Directory /run/user/1002.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[1]: Removed slice user-1002.slice - User Slice of UID 1002.
+J 2026-12-22T05:03:17+00:00 runnervmee2he systemd[1]: user-1002.slice: Consumed 959ms CPU time over 13.540s wall clock time, 119.2M memory peak.
