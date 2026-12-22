@@ -1,0 +1,2 @@
+S 05:12:46 used=1787 avail=14196 swap=0 disk_used=65884 disk_free=81912 max_used=5360 max_swap=0 max_disk=65884 psi_full10=0.00 | cargo=624
+S 05:13:16 used=2008 avail=13975 swap=0 disk_used=65953 disk_free=81844 max_used=5360 max_swap=0 max_disk=65953 psi_full10=0.00 | cargo=624 rustc:image=315
