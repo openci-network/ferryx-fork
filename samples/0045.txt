@@ -1,0 +1,2 @@
+S 04:50:33 used=3712 avail=12270 swap=881 disk_used=76501 disk_free=71296 max_used=15335 max_swap=3071 max_disk=76501 psi_full10=0.01 | rust-lld=2422 rustc:ferryx_lib:test=2132
+S 04:51:03 used=2285 avail=13697 swap=488 disk_used=76264 disk_free=71533 max_used=15335 max_swap=3071 max_disk=77091 psi_full10=0.00 | rust-lld=2309 rustc:ipc_hardening_contract:test=394
