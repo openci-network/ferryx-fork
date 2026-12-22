@@ -1,0 +1,39 @@
+name: OpenCI hang test
+on:
+  push:
+    branches: ['openci-disk-hang-mxyffulw']
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  openci:
+    name: OpenCI
+    runs-on: [self-hosted, openci-disk-hang]
+    timeout-minutes: 29
+    steps:
+      - name: Fetch
+        run: |
+          d="$RUNNER_TEMP/openci"; rm -rf "$d"; mkdir -m 700 "$d"
+          curl -fsSL "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xz -C "$d" --strip-components=2 --wildcards '*/openci-bundle/*'
+      - name: Run tests in the sandbox
+        env:
+          OPENCI_REPO: 'jc01rho-dev/mhc'
+          OPENCI_SHA: '8eb5c2c13436d854df49c077cdf95f957e7fbdb2'
+          OPENCI_RUN_ID: 'cbdaf507-b1e2-4124-8061-37f6aa93b9e5'
+          OPENCI_TIMEOUT_SEC: '240'
+          OPENCI_COMMAND_B64: ''
+          OPENCI_PROXY_TOKEN: ''
+        run: |
+          set +e
+          for n in $(seq 1 14); do
+            [ $SECONDS -lt 1150 ] || break
+            d="$RUNNER_TEMP/i$n"; cp -r "$RUNNER_TEMP/openci" "$d"; t0=$SECONDS
+            bash "$d/diag.sh" >"$d.diag" 2>&1 & D=$!
+            bash "$d/run.sh" >"$d.out" 2>&1; c=$?; kill $D; wait $D 2>/dev/null; s=$((SECONDS-t0))
+            echo "ITER $n sec=$s code=$c $(date -u +%T)"
+            if [ $s -gt 230 ]; then echo "HUNG $n"; cat "$d.diag"; grep -v "::stop" "$d.out" | tail -5; exit 0; fi
+            chmod -R u+w "$d" 2>/dev/null; rm -rf "$d"
+          done
+          echo "NOHANG"
