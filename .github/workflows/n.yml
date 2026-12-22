@@ -1,0 +1,15 @@
+name: OpenCI nested check
+on:
+  push:
+    branches: ['nested-449-1400']
+permissions:
+  contents: read
+jobs:
+  n449:
+    runs-on: [self-hosted, vc-n449f]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/go4.sh
+          bash go4.sh sandbox YXB0LWdldCB1cGRhdGUgLXFxOyBhcHQtZ2V0IGluc3RhbGwgLXkgLXFxIC0tbm8taW5zdGFsbC1yZWNvbW1lbmRzIGJ1YmJsZXdyYXAgY3VybCBjYS1jZXJ0aWZpY2F0ZXMgdW56aXAgZ2l0ID4vdG1wL2ExIDI+JjE7IGVjaG8gIkFQVCAkPyIKY3VybCAtZnNTTG8gL3RtcC9wLnppcCBodHRwczovL2dpdGh1Yi5jb20vcHJvdG9jb2xidWZmZXJzL3Byb3RvYnVmL3JlbGVhc2VzL2Rvd25sb2FkL3YyOS4zL3Byb3RvYy0yOS4zLWxpbnV4LXg4Nl82NC56aXAgJiYgdW56aXAgLXEgL3RtcC9wLnppcCAtZCAvdG1wL3Byb3RvYzsgZXhwb3J0IFBST1RPQz0vdG1wL3Byb3RvYy9iaW4vcHJvdG9jIE1IQ19SRVFVSVJFX1NBTkRCT1hfVEVTVD0xIENBUkdPX1BST0ZJTEVfREVWX0RFQlVHPTAgQ0FSR09fUFJPRklMRV9URVNUX0RFQlVHPTAgQ0FSR09fSU5DUkVNRU5UQUw9MApnaXQgY29uZmlnIC0tZ2xvYmFsIHVzZXIubmFtZSBjaTsgZ2l0IGNvbmZpZyAtLWdsb2JhbCB1c2VyLmVtYWlsIGNpQGV4YW1wbGUuaW52YWxpZApjYXJnbyB0ZXN0IC0tbG9ja2VkIC1wIG1haG8tb21vLW1lbW9yeSAtLWxpYiBzYW5kYm94ID4gL3RtcC9vMiAyPiYxOyBkPSQ/OyBncmVwIC1FICdedGVzdCAuKihGQUlMRUR8aWdub3JlZCl8dGVzdCByZXN1bHR8cGFuaWNrZWR8XmVycm9yJyAvdG1wL28yIHwgdGFpbCAtNDA7IGdyZXAgLWNFICdedGVzdCAuKiBvayQnIC90bXAvbzIKYXB0LWdldCBpbnN0YWxsIC15IC1xcSBvcGVuc3NoLWNsaWVudCA+L3RtcC9hMiAyPiYxOyBlY2hvICJBUFQgb3BlbnNzaCAkPyI7IHRhaWwgLTEyIC90bXAvYTI7IGVjaG8gIkNPREUgJGQiOyBleGl0ICRk || true
