@@ -1,0 +1,2 @@
+S 05:32:47 used=1653 avail=14330 swap=0 disk_used=70242 disk_free=77554 max_used=9047 max_swap=0 max_disk=70242 psi_full10=0.00 | rustc:clap_builder=238 cargo=229
+S 05:33:17 used=1525 avail=14458 swap=0 disk_used=70427 disk_free=77370 max_used=9047 max_swap=0 max_disk=70427 psi_full10=0.00 | cargo=229
