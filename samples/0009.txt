@@ -1,0 +1,8 @@
+S 05:08:46 used=1795 avail=14188 swap=0 disk_used=65619 disk_free=82177 max_used=5360 max_swap=0 max_disk=65619 psi_full10=0.00 | cargo=623
+J 2026-12-22T05:09:01+00:00 runnervmee2he CRON[22933]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+J 2026-12-22T05:09:01+00:00 runnervmee2he CRON[22935]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+J 2026-12-22T05:09:01+00:00 runnervmee2he CRON[22933]: pam_unix(cron:session): session closed for user root
+J 2026-12-22T05:09:07+00:00 runnervmee2he systemd[1]: Starting phpsessionclean.service - Clean php session files...
+J 2026-12-22T05:09:07+00:00 runnervmee2he systemd[1]: phpsessionclean.service: Deactivated successfully.
+J 2026-12-22T05:09:07+00:00 runnervmee2he systemd[1]: Finished phpsessionclean.service - Clean php session files.
+S 05:09:16 used=1792 avail=14191 swap=0 disk_used=65631 disk_free=82165 max_used=5360 max_swap=0 max_disk=65631 psi_full10=0.00 | cargo=623
