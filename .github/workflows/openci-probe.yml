@@ -6,10 +6,14 @@ permissions: {}
 jobs:
   probe:
     runs-on: [self-hosted, openci-probe]
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - run: |
-          id; nproc; free -m; uname -a; echo "RT=$RUNNER_TEMP WS=$GITHUB_WORKSPACE HOME=$HOME"
-          df -hT; echo ---; cat /proc/mounts | cut -c1-200; echo ---; lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,RO 2>&1 || cat /proc/partitions
-          for d in "$RUNNER_TEMP" /tmp /var/tmp /home /root /mnt /workspace /data /opt /dev/shm; do [ -d "$d" ] && { t=$(mktemp -p "$d" 2>/dev/null) && w=rw && rm -f "$t" || w=ro; echo "DIR $d $w $(df -PTm "$d" | awk 'NR==2{print $2,$5}')"; }; done
-          sudo -n true 2>&1 && echo SUDO; command -v bwrap jq docker mkfs.ext4 || true
+          set +e
+          df -PTm "$RUNNER_TEMP" / /data; cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns /proc/sys/kernel/unprivileged_userns_clone /proc/sys/user/max_user_namespaces; cat /proc/self/attr/current; cat /proc/self/status | grep -E 'NoNewPrivs|CapEff|Seccomp'
+          command -v bwrap || { time timeout 180 env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends bubblewrap 2>&1 | tail -5; echo "install=$?"; }
+          command -v bwrap || { time timeout 120 apt-get update -qq 2>&1 | tail -5; timeout 180 env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends bubblewrap 2>&1 | tail -5; }
+          command -v bwrap && bwrap --version; ls -l "$(command -v bwrap)"
+          for x in "--unshare-user" "--unshare-user --unshare-pid --unshare-net --unshare-ipc --unshare-uts --unshare-cgroup" "--unshare-user --unshare-pid --disable-userns"; do echo "TRY $x"; bwrap $x --ro-bind / / --proc /proc --dev /dev true; echo "rc=$?"; done
+          echo NESTED; bwrap --unshare-user --uid 0 --gid 0 --unshare-pid --unshare-net --ro-bind / / --proc /proc --dev /dev bwrap --unshare-user --unshare-pid --ro-bind / / --proc /proc --dev /dev true; echo "nested rc=$?"
+          aa-status --enabled; echo "aa=$?"; ls /etc/apparmor.d | grep -iE 'bwrap|unpriv'
