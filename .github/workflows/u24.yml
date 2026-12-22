@@ -1,0 +1,37 @@
+name: OpenCI u24 check
+on:
+  push:
+    branches: ['u24-check-1158']
+permissions:
+  contents: read
+jobs:
+  main:
+    runs-on: [self-hosted, vc-u24-main]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/go3.sh
+          bash go3.sh u24 jc01rho-dev/StarPilot daf01ae6453136b9376d78f7e6b2b049951cadf8 || true
+  pr:
+    runs-on: [self-hosted, vc-u24-pr]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/go3.sh
+          bash go3.sh u24 jc01rho/StarPilot 0fad4980d284e7f6eb9edd9bcc447f13d4273d1e || true
+  small:
+    runs-on: [self-hosted, vc-u24-small]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/go3.sh
+          export MEASURE=1
+          bash go3.sh u24 jc01rho/CLIProxyAPIPlus 5e2931ae5ec83a4d4585145d893103819724e512 || true
+          bash go3.sh deb jc01rho/CLIProxyAPIPlus 5e2931ae5ec83a4d4585145d893103819724e512 || true
+          unset MEASURE
+          bash go3.sh u24 MovieHolic-Plex/PyDeepLX2 ae54feb37571f6be8ddeb57a38fbba6784efc1dd || true
+          bash go3.sh deb MovieHolic-Plex/PyDeepLX2 ae54feb37571f6be8ddeb57a38fbba6784efc1dd || true
+          bash go3.sh u24 tidebowl-ci-c27r/fastify-error 041c2d49596eedd6b1135795513d4d6bb8b8eb8f || true
