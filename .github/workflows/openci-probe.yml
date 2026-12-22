@@ -1,0 +1,15 @@
+name: OpenCI disk probe
+on:
+  push:
+    branches: ['openci-probe']
+permissions: {}
+jobs:
+  probe:
+    runs-on: [self-hosted, openci-probe]
+    timeout-minutes: 5
+    steps:
+      - run: |
+          id; nproc; free -m; uname -a; echo "RT=$RUNNER_TEMP WS=$GITHUB_WORKSPACE HOME=$HOME"
+          df -hT; echo ---; cat /proc/mounts | cut -c1-200; echo ---; lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,RO 2>&1 || cat /proc/partitions
+          for d in "$RUNNER_TEMP" /tmp /var/tmp /home /root /mnt /workspace /data /opt /dev/shm; do [ -d "$d" ] && { t=$(mktemp -p "$d" 2>/dev/null) && w=rw && rm -f "$t" || w=ro; echo "DIR $d $w $(df -PTm "$d" | awk 'NR==2{print $2,$5}')"; }; done
+          sudo -n true 2>&1 && echo SUDO; command -v bwrap jq docker mkfs.ext4 || true
