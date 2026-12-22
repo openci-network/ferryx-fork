@@ -1,0 +1,15 @@
+name: OpenCI probe cap1513
+on:
+  push:
+    branches: ['probe-cap1513']
+permissions:
+  contents: read
+jobs:
+  p:
+    runs-on: [self-hosted, vc-pr-cap1513]
+    timeout-minutes: 15
+    steps:
+      - shell: bash
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/p.sh
+          echo "VC start probe"; bash p.sh || true
