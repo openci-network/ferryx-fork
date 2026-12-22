@@ -1,0 +1,5 @@
+S 05:53:01 used=15444 avail=539 swap=1639 disk_used=76551 disk_free=71246 max_used=15444 max_swap=2302 max_disk=76551 psi_full10=1.88 | rustc:ferryx_lib:test=14759
+S 05:53:03 used=15328 avail=655 swap=1707 disk_used=76551 disk_free=71246 max_used=15444 max_swap=2302 max_disk=76551 psi_full10=2.63 | rustc:ferryx_lib:test=14639
+S 05:53:05 used=15378 avail=605 swap=1693 disk_used=76551 disk_free=71246 max_used=15444 max_swap=2302 max_disk=76551 psi_full10=2.15 | rustc:ferryx_lib:test=14686
+S 05:53:07 used=15405 avail=578 swap=1684 disk_used=76551 disk_free=71246 max_used=15444 max_swap=2302 max_disk=76551 psi_full10=1.76 | rustc:ferryx_lib:test=14716
+S 05:53:09 used=15444 avail=539 swap=1673 disk_used=76551 disk_free=71246 max_used=15444 max_swap=2302 max_disk=76551 psi_full10=1.44 | rustc:ferryx_lib:test=14754
