@@ -1,0 +1,38 @@
+J 2026-12-22T05:01:17+00:00 runnervmee2he netavark[898]: timeout met: exiting after 30 secs of inactivity
+J 2026-12-22T05:01:17+00:00 runnervmee2he systemd[1]: netavark-dhcp-proxy.service: Deactivated successfully.
+J 2026-12-22T05:01:18+00:00 runnervmee2he systemd[1]: systemd-timedated.service: Deactivated successfully.
+J 2026-12-22T05:01:26+00:00 runnervmee2he sudo[2412]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1001)
+J 2026-12-22T05:01:26+00:00 runnervmee2he sudo[2412]: runner :  PWD=/home/runner/work/ferryx-fork/ferryx-fork ; USER=root ; COMMAND=/usr/bin/apt-get update
+J 2026-12-22T05:01:26+00:00 runnervmee2he systemd[1]: Starting apt-news.service - Update APT News...
+J 2026-12-22T05:01:26+00:00 runnervmee2he systemd[1]: Starting esm-cache.service - Update the local ESM caches...
+J 2026-12-22T05:01:26+00:00 runnervmee2he dbus-daemon[887]: [system] Activating via systemd: service name='org.freedesktop.PackageKit' unit='packagekit.service' requested by ':1.15' (uid=0 pid=2474 comm="/usr/bin/gdbus call --system --dest org.freedeskto" label="unconfined")
+J 2026-12-22T05:01:26+00:00 runnervmee2he systemd[1]: Starting packagekit.service - PackageKit Daemon...
+J 2026-12-22T05:01:27+00:00 runnervmee2he PackageKit[2478]: daemon start
+J 2026-12-22T05:01:27+00:00 runnervmee2he dbus-daemon[887]: [system] Successfully activated service 'org.freedesktop.PackageKit'
+J 2026-12-22T05:01:27+00:00 runnervmee2he systemd[1]: Started packagekit.service - PackageKit Daemon.
+J 2026-12-22T05:01:27+00:00 runnervmee2he systemd[1]: apt-news.service: Deactivated successfully.
+J 2026-12-22T05:01:27+00:00 runnervmee2he systemd[1]: Finished apt-news.service - Update APT News.
+J 2026-12-22T05:01:27+00:00 runnervmee2he systemd[1]: esm-cache.service: Deactivated successfully.
+J 2026-12-22T05:01:27+00:00 runnervmee2he systemd[1]: Finished esm-cache.service - Update the local ESM caches.
+J 2026-12-22T05:01:28+00:00 runnervmee2he kernel: hv_balloon: Max. dynamic memory size: 16384 MB
+J 2026-12-22T05:01:29+00:00 runnervmee2he sudo[2412]: pam_unix(sudo:session): session closed for user root
+J 2026-12-22T05:01:29+00:00 runnervmee2he sudo[2546]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1001)
+J 2026-12-22T05:01:29+00:00 runnervmee2he sudo[2546]: runner :  PWD=/home/runner/work/ferryx-fork/ferryx-fork ; USER=root ; COMMAND=/usr/bin/apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libasound2-dev clang libclang-dev libpipewire-0.3-dev libspa-0.2-dev libdbus-1-dev libva-dev
+S 05:01:47 used=1845 avail=14137 swap=0 disk_used=86502 disk_free=61294 max_used=1933 max_swap=0 max_disk=86502 psi_full10=0.00 | hosted-compute-=411
+J 2026-12-22T05:01:52+00:00 runnervmee2he kernel: audit: type=1400 audit(1797915712.142:192): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=4704 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+J 2026-12-22T05:01:52+00:00 runnervmee2he kernel: audit: type=1400 audit(1797915712.142:193): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=4704 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+J 2026-12-22T05:01:52+00:00 runnervmee2he kernel: audit: type=1400 audit(1797915712.231:194): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=4709 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+J 2026-12-22T05:01:52+00:00 runnervmee2he kernel: audit: type=1400 audit(1797915712.231:195): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=4709 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+J 2026-12-22T05:01:52+00:00 runnervmee2he systemd[1]: Stopping packagekit.service - PackageKit Daemon...
+J 2026-12-22T05:01:52+00:00 runnervmee2he systemd[1]: Stopping php8.5-fpm.service - The PHP 8.5 FastCGI Process Manager...
+J 2026-12-22T05:01:52+00:00 runnervmee2he systemd[1]: packagekit.service: Deactivated successfully.
+J 2026-12-22T05:01:52+00:00 runnervmee2he systemd[1]: Stopped packagekit.service - PackageKit Daemon.
+J 2026-12-22T05:01:52+00:00 runnervmee2he systemd[1]: Starting packagekit.service - PackageKit Daemon...
+J 2026-12-22T05:01:52+00:00 runnervmee2he PackageKit[4719]: daemon start
+J 2026-12-22T05:01:52+00:00 runnervmee2he systemd[1]: php8.5-fpm.service: Deactivated successfully.
+J 2026-12-22T05:01:52+00:00 runnervmee2he systemd[1]: Stopped php8.5-fpm.service - The PHP 8.5 FastCGI Process Manager.
+J 2026-12-22T05:01:52+00:00 runnervmee2he systemd[1]: Starting php8.5-fpm.service - The PHP 8.5 FastCGI Process Manager...
+J 2026-12-22T05:01:52+00:00 runnervmee2he systemd[1]: Started packagekit.service - PackageKit Daemon.
+J 2026-12-22T05:01:52+00:00 runnervmee2he systemd[1]: Started php8.5-fpm.service - The PHP 8.5 FastCGI Process Manager.
+J 2026-12-22T05:01:53+00:00 runnervmee2he sudo[2546]: pam_unix(sudo:session): session closed for user root
+S 05:02:17 used=3182 avail=12800 swap=0 disk_used=88206 disk_free=59590 max_used=3182 max_swap=0 max_disk=88206 psi_full10=0.00 | node=1600 hosted-compute-=411 Runner.Worker=213
