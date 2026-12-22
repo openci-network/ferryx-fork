@@ -1,0 +1,7 @@
+J 2026-12-22T04:49:17+00:00 runnervmee2he outbound-proxy[1966]: {"time":"2026-12-22T04:49:17.21290012Z","level":"INFO","msg":"tunnel established","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":58958,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.established","path":"controlled","upstream":{"IP":"172.170.96.144","Port":443,"Zone":""}}
+J 2026-12-22T04:49:18+00:00 runnervmee2he outbound-proxy[1966]: {"time":"2026-12-22T04:49:18.397094464Z","level":"INFO","msg":"tunnel closed","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":58958,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.closed","path":"controlled","duration_ms":1262,"idle_ms":0,"close_reason":"peer_closed"}
+S 04:49:47 used=1362 avail=14621 swap=236 disk_used=75691 disk_free=72106 max_used=10993 max_swap=3071 max_disk=76355 psi_full10=0.00 | ferryx_lib-c8e6=610
+J 2026-12-22T04:50:00+00:00 runnervmee2he systemd[1]: Starting sysstat-collect.service - system activity accounting tool...
+J 2026-12-22T04:50:01+00:00 runnervmee2he systemd[1]: sysstat-collect.service: Deactivated successfully.
+J 2026-12-22T04:50:01+00:00 runnervmee2he systemd[1]: Finished sysstat-collect.service - system activity accounting tool.
+S 04:50:17 used=1362 avail=14621 swap=236 disk_used=75691 disk_free=72106 max_used=10993 max_swap=3071 max_disk=76355 psi_full10=0.00 | ferryx_lib-c8e6=610
