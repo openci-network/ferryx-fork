@@ -1,0 +1,11 @@
+J 2026-12-22T04:38:32+00:00 runnervmee2he outbound-proxy[2143]: {"time":"2026-12-22T04:38:32.014179159Z","level":"INFO","msg":"tunnel established","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":53960,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.established","path":"controlled","upstream":{"IP":"172.134.53.1","Port":443,"Zone":""}}
+J 2026-12-22T04:38:33+00:00 runnervmee2he outbound-proxy[2143]: {"time":"2026-12-22T04:38:33.18818412Z","level":"INFO","msg":"tunnel closed","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":53960,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.closed","path":"controlled","duration_ms":1251,"idle_ms":0,"close_reason":"peer_closed"}
+J 2026-12-22T04:39:00+00:00 runnervmee2he python3[1430]: 2026-12-22T04:39:00.799588Z INFO ExtHandler ExtHandler [HEARTBEAT] Agent WALinuxAgent-2.16.0.2 is running as the goal state agent [DEBUG HeartbeatCounter: 1;HeartbeatId: ECD51D38-9939-4320-ACA1-C4DB9D6B6320;UpdateGSErrors: 0;AutoUpdate: 1;UpdateMode: SelfUpdate;]
+J 2026-12-22T04:39:00+00:00 runnervmee2he systemd[1]: Starting phpsessionclean.service - Clean php session files...
+J 2026-12-22T04:39:01+00:00 runnervmee2he systemd[1]: phpsessionclean.service: Deactivated successfully.
+J 2026-12-22T04:39:01+00:00 runnervmee2he systemd[1]: Finished phpsessionclean.service - Clean php session files.
+S 04:39:01 used=1539 avail=14444 swap=0 disk_used=69272 disk_free=78524 max_used=8953 max_swap=0 max_disk=69272 psi_full10=0.00 | cargo=229
+J 2026-12-22T04:39:01+00:00 runnervmee2he CRON[55631]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+J 2026-12-22T04:39:01+00:00 runnervmee2he CRON[55633]: (root) CMD (  [ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi)
+J 2026-12-22T04:39:01+00:00 runnervmee2he CRON[55631]: pam_unix(cron:session): session closed for user root
+S 04:39:31 used=1457 avail=14526 swap=0 disk_used=69428 disk_free=78369 max_used=8953 max_swap=0 max_disk=69428 psi_full10=0.00 | cargo=229
