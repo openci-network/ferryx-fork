@@ -1,0 +1,17 @@
+name: OpenCI tool probe
+on:
+  push:
+    branches: ['tool-probe-1223']
+permissions:
+  contents: read
+jobs:
+  p:
+    runs-on: [self-hosted, vc-probe]
+    timeout-minutes: 10
+    steps:
+      - shell: bash
+        run: |
+          id -u; ls -l /dev/kvm; grep -cE 'vmx|svm' /proc/cpuinfo; command -v docker; df -h / /data; mount | grep -E ' / | /data '; cat /etc/os-release | head -2
+          t=$SECONDS; apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io >/dev/null 2>&1; echo "설치 $? $((SECONDS-t))s"
+          mkdir -p /data/docker 2>/dev/null; (dockerd --data-root "$([ -d /data ] && echo /data/docker || echo /var/lib/docker)" >/tmp/dockerd.log 2>&1 &); for i in $(seq 20); do docker info >/dev/null 2>&1 && break; sleep 1; done
+          docker info 2>&1 | grep -E 'Storage|Cgroup|Security|seccomp|Server Version|ERROR'; docker run --rm ubuntu:24.04 sh -c 'cat /etc/os-release | head -1; getent hosts github.com' ; tail -4 /tmp/dockerd.log
