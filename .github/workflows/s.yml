@@ -1,0 +1,15 @@
+name: OpenCI star check
+on:
+  push:
+    branches: ['u24-star-1213']
+permissions:
+  contents: read
+jobs:
+  star3:
+    runs-on: [self-hosted, vc-u24-star3]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/go3.sh
+          bash go3.sh u24 jc01rho-dev/StarPilot daf01ae6453136b9376d78f7e6b2b049951cadf8 || true
