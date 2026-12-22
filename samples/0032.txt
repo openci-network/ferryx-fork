@@ -1,0 +1,2 @@
+S 05:31:47 used=2535 avail=13448 swap=0 disk_used=69775 disk_free=78022 max_used=9047 max_swap=0 max_disk=69775 psi_full10=0.00 | rustc:ash=932 cargo=229
+S 05:32:17 used=1528 avail=14455 swap=0 disk_used=70055 disk_free=77741 max_used=9047 max_swap=0 max_disk=70055 psi_full10=0.00 | cargo=229 rustc:calloop=227
