@@ -1,0 +1,17 @@
+name: OpenCI umask check
+on:
+  push:
+    branches: ['umask-507-1507']
+permissions:
+  contents: read
+jobs:
+  um:
+    runs-on: [self-hosted, vc-um507]
+    timeout-minutes: 20
+    steps:
+      - shell: bash
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/go4.sh
+          bash go4.sh command ZWNobyAiVU0gJCh1bWFzaykiOyBta2RpciAtbSA3NTUgL3RtcC9kOyB0b3VjaCAvdG1wL2Y7IHN0YXQgLWMgJ1NUICVhICVuJyAvdG1wL2QgL3RtcC9mIC93b3JrL3BhY2thZ2UuanNvbiAvd29yay9pbmRleC5qcyAvd29yazsgcHl0aG9uMyAtYyAnaW1wb3J0IG9zOyBvcy5ta2RpcigiL3RtcC9lIiwgMG83NTUpOyBwcmludCgiUFkiLCBvY3Qob3Muc3RhdCgiL3RtcC9lIikuc3RfbW9kZSAmIDBvNzc3KSkn tidebowl-ci-c27r/fastify-error 041c2d49596eedd6b1135795513d4d6bb8b8eb8f || true
+          bash go4.sh detected '' tidebowl-ci-c27r/fastify-error 041c2d49596eedd6b1135795513d4d6bb8b8eb8f || true
+          bash go4.sh workflow '' MovieHolic-Plex/PyDeepLX2 ae54feb37571f6be8ddeb57a38fbba6784efc1dd || true
