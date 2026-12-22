@@ -11,12 +11,14 @@ jobs:
       - run: |
           set +e
           apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends bubblewrap >/dev/null 2>&1
-          awk '$5 ~ "^/proc/" {print $5, $9, $10}' /proc/self/mountinfo
           cat > /tmp/t.sh <<'EOF'
-          for m in $(awk '$5 ~ "^/proc/" && $5 != "/proc/sys/fs/binfmt_misc" {print $5}' /proc/self/mountinfo); do echo "umount $m"; umount "$m"; done
-          bwrap --unshare-user --unshare-pid --unshare-net --unshare-ipc --unshare-uts --unshare-cgroup --disable-userns --ro-bind / / --proc /proc --dev /dev true; echo "strict rc=$?"
-          bwrap --unshare-user --uid 0 --gid 0 --unshare-pid --unshare-net --ro-bind / / --proc /proc --dev /dev bwrap --unshare-user --unshare-pid --ro-bind / / --proc /proc --dev /dev true; echo "nested rc=$?"
+          umount /proc/sys/kernel/random/boot_id
+          N="bwrap --unshare-user --uid 0 --gid 0 --unshare-pid --unshare-net --unshare-ipc --unshare-uts --unshare-cgroup --ro-bind / / --proc /proc --dev /dev bwrap --unshare-user --unshare-pid --ro-bind / / --proc /proc --dev /dev true"
+          $N; echo "root nested rc=$?"
+          setpriv --reuid=61000 --regid=61000 --clear-groups $N; echo "user nested rc=$?"
+          setpriv --reuid=61000 --regid=61000 --clear-groups bwrap --unshare-user --unshare-pid --unshare-net --disable-userns --ro-bind / / --proc /proc --dev /dev true; echo "user strict rc=$?"
           EOF
+          chmod 755 /tmp/t.sh
           unshare --mount --propagation private bash /tmp/t.sh
-          echo "host still masked:"; awk '$5 ~ "^/proc/" {print $5}' /proc/self/mountinfo
+          namei -m "$RUNNER_TEMP"; command -v setpriv prlimit setsid
           exit 0
