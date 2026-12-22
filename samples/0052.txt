@@ -1,0 +1,7 @@
+J 2026-12-22T04:58:28+00:00 runnervmee2he outbound-proxy[2143]: {"time":"2026-12-22T04:58:28.810257007Z","level":"INFO","msg":"tunnel established","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":60422,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.established","path":"controlled","upstream":{"IP":"20.169.109.162","Port":443,"Zone":""}}
+S 04:58:30 used=15320 avail=663 swap=926 disk_used=74214 disk_free=73582 max_used=15453 max_swap=2557 max_disk=75303 psi_full10=6.30 | rustc:ferryx_lib:test=14646
+J 2026-12-22T04:58:30+00:00 runnervmee2he outbound-proxy[2143]: {"time":"2026-12-22T04:58:30.457685651Z","level":"INFO","msg":"tunnel closed","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":60422,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.closed","path":"controlled","duration_ms":1726,"idle_ms":0,"close_reason":"peer_closed"}
+S 04:58:32 used=15313 avail=670 swap=1090 disk_used=74214 disk_free=73582 max_used=15453 max_swap=2557 max_disk=75303 psi_full10=7.51 | rustc:ferryx_lib:test=14649
+S 04:58:34 used=15375 avail=608 swap=1090 disk_used=74214 disk_free=73582 max_used=15453 max_swap=2557 max_disk=75303 psi_full10=6.15 | rustc:ferryx_lib:test=14719
+S 04:58:36 used=15328 avail=655 swap=1135 disk_used=74214 disk_free=73582 max_used=15453 max_swap=2557 max_disk=75303 psi_full10=5.03 | rustc:ferryx_lib:test=14754
+S 04:58:38 used=15338 avail=645 swap=1151 disk_used=74214 disk_free=73582 max_used=15453 max_swap=2557 max_disk=75303 psi_full10=4.12 | rustc:ferryx_lib:test=14794
