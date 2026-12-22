@@ -1,0 +1,11 @@
+J 2026-12-22T04:19:16+00:00 runnervmee2he outbound-proxy[1966]: {"time":"2026-12-22T04:19:16.312006968Z","level":"INFO","msg":"tunnel established","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":43238,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.established","path":"controlled","upstream":{"IP":"4.236.95.114","Port":443,"Zone":""}}
+J 2026-12-22T04:19:17+00:00 runnervmee2he outbound-proxy[1966]: {"time":"2026-12-22T04:19:17.536732141Z","level":"INFO","msg":"tunnel closed","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":43238,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.closed","path":"controlled","duration_ms":1307,"idle_ms":0,"close_reason":"peer_closed"}
+J 2026-12-22T04:19:20+00:00 runnervmee2he systemd[1]: Starting systemd-tmpfiles-clean.service - Cleanup of Temporary Directories...
+J 2026-12-22T04:19:20+00:00 runnervmee2he systemd[1]: systemd-tmpfiles-clean.service: Deactivated successfully.
+J 2026-12-22T04:19:20+00:00 runnervmee2he systemd[1]: Finished systemd-tmpfiles-clean.service - Cleanup of Temporary Directories.
+J 2026-12-22T04:19:29+00:00 runnervmee2he python3[1012]: 2026-12-22T04:19:29.686408Z INFO Daemon Daemon Agent WALinuxAgent-2.16.0.2 launched with command '/usr/bin/python3 -u bin/WALinuxAgent-2.16.0.2-py3.12.egg -run-exthandlers' is successfully running
+S 04:19:46 used=1904 avail=14079 swap=0 disk_used=66103 disk_free=81694 max_used=3123 max_swap=0 max_disk=66103 psi_full10=0.00 | cargo=521 rustc:futures_intrusive=213
+J 2026-12-22T04:20:00+00:00 runnervmee2he systemd[1]: Starting sysstat-collect.service - system activity accounting tool...
+J 2026-12-22T04:20:00+00:00 runnervmee2he systemd[1]: sysstat-collect.service: Deactivated successfully.
+J 2026-12-22T04:20:00+00:00 runnervmee2he systemd[1]: Finished sysstat-collect.service - system activity accounting tool.
+S 04:20:16 used=2253 avail=13730 swap=0 disk_used=66206 disk_free=81590 max_used=3123 max_swap=0 max_disk=66206 psi_full10=0.00 | cargo=521 rustc:sqlx_core=289
