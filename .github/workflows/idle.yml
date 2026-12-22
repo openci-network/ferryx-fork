@@ -1,0 +1,13 @@
+name: OpenCI idle check
+on:
+  push:
+    branches: ['idle-check-1145']
+permissions:
+  contents: read
+jobs:
+  idle:
+    runs-on: [self-hosted, vc-ib-idle]
+    timeout-minutes: 45
+    steps:
+      - shell: bash
+        run: date -u +%T; sleep 2280; date -u +%T; echo IDLE-OK
