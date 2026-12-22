@@ -1,0 +1,2 @@
+S 05:20:47 used=1590 avail=14392 swap=0 disk_used=92996 disk_free=54800 max_used=9036 max_swap=0 max_disk=92996 psi_full10=0.00 | rustc:zlib_rs=263 cargo=229 Runner.Worker=225
+S 05:21:17 used=1659 avail=14323 swap=0 disk_used=93251 disk_free=54545 max_used=9036 max_swap=0 max_disk=93251 psi_full10=0.00 | cargo=229 Runner.Worker=225 rustc:atk=221
