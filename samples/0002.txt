@@ -1,0 +1,69 @@
+J 2026-12-22T05:01:21+00:00 runnervmee2he kernel: hv_balloon: Max. dynamic memory size: 16384 MB
+J 2026-12-22T05:01:23+00:00 runnervmee2he sudo[2597]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1001)
+J 2026-12-22T05:01:23+00:00 runnervmee2he sudo[2597]: runner :  PWD=/home/runner/work/ferryx-fork/ferryx-fork ; USER=root ; COMMAND=/usr/bin/apt-get update
+J 2026-12-22T05:01:23+00:00 runnervmee2he systemd[1]: Starting apt-news.service - Update APT News...
+J 2026-12-22T05:01:23+00:00 runnervmee2he systemd[1]: Starting esm-cache.service - Update the local ESM caches...
+J 2026-12-22T05:01:24+00:00 runnervmee2he dbus-daemon[1084]: [system] Activating via systemd: service name='org.freedesktop.PackageKit' unit='packagekit.service' requested by ':1.15' (uid=0 pid=2650 comm="/usr/bin/gdbus call --system --dest org.freedeskto" label="unconfined")
+J 2026-12-22T05:01:24+00:00 runnervmee2he systemd[1]: Starting packagekit.service - PackageKit Daemon...
+J 2026-12-22T05:01:24+00:00 runnervmee2he PackageKit[2654]: daemon start
+J 2026-12-22T05:01:24+00:00 runnervmee2he systemd[1]: apt-news.service: Deactivated successfully.
+J 2026-12-22T05:01:24+00:00 runnervmee2he systemd[1]: Finished apt-news.service - Update APT News.
+J 2026-12-22T05:01:24+00:00 runnervmee2he dbus-daemon[1084]: [system] Successfully activated service 'org.freedesktop.PackageKit'
+J 2026-12-22T05:01:24+00:00 runnervmee2he systemd[1]: Started packagekit.service - PackageKit Daemon.
+J 2026-12-22T05:01:25+00:00 runnervmee2he systemd[1]: esm-cache.service: Deactivated successfully.
+J 2026-12-22T05:01:25+00:00 runnervmee2he systemd[1]: Finished esm-cache.service - Update the local ESM caches.
+J 2026-12-22T05:01:28+00:00 runnervmee2he sudo[2597]: pam_unix(sudo:session): session closed for user root
+J 2026-12-22T05:01:28+00:00 runnervmee2he sudo[2731]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1001)
+J 2026-12-22T05:01:28+00:00 runnervmee2he sudo[2731]: runner :  PWD=/home/runner/work/ferryx-fork/ferryx-fork ; USER=root ; COMMAND=/usr/bin/apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libasound2-dev clang libclang-dev libpipewire-0.3-dev libspa-0.2-dev libdbus-1-dev libva-dev
+J 2026-12-22T05:01:33+00:00 runnervmee2he kernel: hv_netvsc 0022488f-9a0b-0022-488f-9a0b0022488f eth0: VF slot 1 added
+J 2026-12-22T05:01:33+00:00 runnervmee2he kernel: hv_pci b99e427b-7f12-423e-913f-ca3da4bee249: PCI VMBus probing: Using version 0x10004
+J 2026-12-22T05:01:33+00:00 runnervmee2he kernel: hv_pci b99e427b-7f12-423e-913f-ca3da4bee249: PCI host bridge to bus 7f12:00
+J 2026-12-22T05:01:33+00:00 runnervmee2he kernel: pci_bus 7f12:00: root bus resource [mem 0xfc0000000-0xfc00fffff window]
+J 2026-12-22T05:01:33+00:00 runnervmee2he kernel: pci_bus 7f12:00: No busn resource found for root bus, will use [bus 00-ff]
+J 2026-12-22T05:01:33+00:00 runnervmee2he kernel: pci 7f12:00:02.0: [15b3:1016] type 00 class 0x020000 PCIe Endpoint
+J 2026-12-22T05:01:33+00:00 runnervmee2he kernel: pci 7f12:00:02.0: BAR 0 [mem 0xfc0000000-0xfc00fffff 64bit pref]
+J 2026-12-22T05:01:33+00:00 runnervmee2he kernel: pci 7f12:00:02.0: enabling Extended Tags
+J 2026-12-22T05:01:33+00:00 runnervmee2he kernel: pci 7f12:00:02.0: 0.000 Gb/s available PCIe bandwidth, limited by Unknown x0 link at 7f12:00:02.0 (capable of 63.008 Gb/s with 8.0 GT/s PCIe x8 link)
+J 2026-12-22T05:01:33+00:00 runnervmee2he kernel: pci_bus 7f12:00: busn_res: [bus 00-ff] end is updated to 00
+J 2026-12-22T05:01:33+00:00 runnervmee2he kernel: pci 7f12:00:02.0: BAR 0 [mem 0xfc0000000-0xfc00fffff 64bit pref]: assigned
+J 2026-12-22T05:01:33+00:00 runnervmee2he kernel: mlx5_core 7f12:00:02.0: enabling device (0000 -> 0002)
+J 2026-12-22T05:01:33+00:00 runnervmee2he kernel: mlx5_core 7f12:00:02.0: firmware version: 14.30.5032
+J 2026-12-22T05:01:33+00:00 runnervmee2he kernel: mlx5_core 7f12:00:02.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
+J 2026-12-22T05:01:34+00:00 runnervmee2he kernel: hv_netvsc 0022488f-9a0b-0022-488f-9a0b0022488f eth0: VF registering: eth1
+J 2026-12-22T05:01:34+00:00 runnervmee2he networkd-dispatcher[1101]: WARNING:Unknown index 4 seen, reloading interface list
+J 2026-12-22T05:01:34+00:00 runnervmee2he kernel: mlx5_core 7f12:00:02.0 eth1: joined to eth0
+J 2026-12-22T05:01:34+00:00 runnervmee2he kernel: mlx5_core 7f12:00:02.0: MLX5E: StrdRq(0) RqSz(1024) StrdSz(256) RxCqeCmprss(0 basic)
+J 2026-12-22T05:01:34+00:00 runnervmee2he kernel: mlx5_core 7f12:00:02.0 enP32530s1: renamed from eth1
+J 2026-12-22T05:01:34+00:00 runnervmee2he systemd-networkd[791]: eth1: Interface name change detected, renamed to enP32530s1.
+J 2026-12-22T05:01:34+00:00 runnervmee2he kernel: MACsec IEEE 802.1AE
+J 2026-12-22T05:01:34+00:00 runnervmee2he kernel: mlx5_core 7f12:00:02.0 enP32530s1: Link up
+J 2026-12-22T05:01:34+00:00 runnervmee2he systemd-networkd[791]: enP32530s1: Link UP
+J 2026-12-22T05:01:34+00:00 runnervmee2he systemd-networkd[791]: enP32530s1: Gained carrier
+J 2026-12-22T05:01:34+00:00 runnervmee2he kernel: hv_netvsc 0022488f-9a0b-0022-488f-9a0b0022488f eth0: Data path switched to VF: enP32530s1
+J 2026-12-22T05:01:34+00:00 runnervmee2he kernel: mlx5_core 7f12:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+J 2026-12-22T05:01:34+00:00 runnervmee2he ModemManager[1391]: <wrn> [plugin-manager] task 0: port context already scheduled
+J 2026-12-22T05:01:38+00:00 runnervmee2he ModemManager[1391]: <msg> [base-manager] couldn't check support for device '/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/b99e427b-7f12-423e-913f-ca3da4bee249/pci7f12:00/7f12:00:02.0': not supported by any plugin
+S 05:01:46 used=1736 avail=14247 swap=0 disk_used=61950 disk_free=85846 max_used=1843 max_swap=0 max_disk=61951 psi_full10=0.00 | hosted-compute-=412
+J 2026-12-22T05:01:46+00:00 runnervmee2he kernel: audit: type=1400 audit(1797915706.905:192): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=4915 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+J 2026-12-22T05:01:46+00:00 runnervmee2he kernel: audit: type=1400 audit(1797915706.905:193): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=4915 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+J 2026-12-22T05:01:47+00:00 runnervmee2he kernel: audit: type=1400 audit(1797915707.051:194): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=4920 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+J 2026-12-22T05:01:47+00:00 runnervmee2he kernel: audit: type=1400 audit(1797915707.051:195): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=4920 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+J 2026-12-22T05:01:47+00:00 runnervmee2he systemd[1]: Stopping packagekit.service - PackageKit Daemon...
+J 2026-12-22T05:01:47+00:00 runnervmee2he systemd[1]: Stopping php8.5-fpm.service - The PHP 8.5 FastCGI Process Manager...
+J 2026-12-22T05:01:47+00:00 runnervmee2he systemd[1]: packagekit.service: Deactivated successfully.
+J 2026-12-22T05:01:47+00:00 runnervmee2he systemd[1]: Stopped packagekit.service - PackageKit Daemon.
+J 2026-12-22T05:01:47+00:00 runnervmee2he systemd[1]: Starting packagekit.service - PackageKit Daemon...
+J 2026-12-22T05:01:47+00:00 runnervmee2he PackageKit[4930]: daemon start
+J 2026-12-22T05:01:47+00:00 runnervmee2he systemd[1]: php8.5-fpm.service: Deactivated successfully.
+J 2026-12-22T05:01:47+00:00 runnervmee2he systemd[1]: Stopped php8.5-fpm.service - The PHP 8.5 FastCGI Process Manager.
+J 2026-12-22T05:01:47+00:00 runnervmee2he systemd[1]: Starting php8.5-fpm.service - The PHP 8.5 FastCGI Process Manager...
+J 2026-12-22T05:01:47+00:00 runnervmee2he systemd[1]: Started packagekit.service - PackageKit Daemon.
+J 2026-12-22T05:01:47+00:00 runnervmee2he systemd[1]: Started php8.5-fpm.service - The PHP 8.5 FastCGI Process Manager.
+J 2026-12-22T05:01:48+00:00 runnervmee2he sudo[2731]: pam_unix(sudo:session): session closed for user root
+J 2026-12-22T05:02:13+00:00 runnervmee2he systemd[1]: dev-disk-cloud-azure_resource\x2dpart1.device: Job dev-disk-cloud-azure_resource\x2dpart1.device/start timed out.
+J 2026-12-22T05:02:13+00:00 runnervmee2he systemd[1]: Timed out waiting for device dev-disk-cloud-azure_resource\x2dpart1.device - /dev/disk/cloud/azure_resource-part1.
+J 2026-12-22T05:02:13+00:00 runnervmee2he systemd[1]: Dependency failed for systemd-fsck@dev-disk-cloud-azure_resource\x2dpart1.service - File System Check on /dev/disk/cloud/azure_resource-part1.
+J 2026-12-22T05:02:13+00:00 runnervmee2he systemd[1]: systemd-fsck@dev-disk-cloud-azure_resource\x2dpart1.service: Job systemd-fsck@dev-disk-cloud-azure_resource\x2dpart1.service/start failed with result 'dependency'.
+J 2026-12-22T05:02:13+00:00 runnervmee2he systemd[1]: Startup finished in 1.252s (kernel) + 1min 39.282s (userspace) = 1min 40.535s.
+J 2026-12-22T05:02:13+00:00 runnervmee2he systemd[1]: dev-disk-cloud-azure_resource\x2dpart1.device: Job dev-disk-cloud-azure_resource\x2dpart1.device/start failed with result 'timeout'.
+S 05:02:16 used=2928 avail=13055 swap=0 disk_used=63630 disk_free=84166 max_used=2928 max_swap=0 max_disk=63630 psi_full10=0.00 | node=1459 hosted-compute-=412
