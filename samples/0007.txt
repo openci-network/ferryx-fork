@@ -1,0 +1,6 @@
+J 2026-12-22T04:15:20+00:00 runnervmee2he outbound-proxy[1880]: {"time":"2026-12-22T04:15:20.617353786Z","level":"INFO","msg":"tunnel established","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":41946,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.established","path":"controlled","upstream":{"IP":"4.149.173.81","Port":443,"Zone":""}}
+J 2026-12-22T04:15:21+00:00 runnervmee2he outbound-proxy[1880]: {"time":"2026-12-22T04:15:21.991239271Z","level":"INFO","msg":"tunnel closed","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":41946,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.closed","path":"controlled","duration_ms":1450,"idle_ms":0,"close_reason":"peer_closed"}
+S 04:15:50 used=1669 avail=14314 swap=0 disk_used=65742 disk_free=82054 max_used=2974 max_swap=0 max_disk=65742 psi_full10=0.00 | cargo=499
+J 2026-12-22T04:16:00+00:00 runnervmee2he PackageKit[5363]: daemon quit
+J 2026-12-22T04:16:00+00:00 runnervmee2he systemd[1]: packagekit.service: Deactivated successfully.
+S 04:16:20 used=1636 avail=14347 swap=0 disk_used=65755 disk_free=82041 max_used=2974 max_swap=0 max_disk=65755 psi_full10=0.00 | cargo=499
