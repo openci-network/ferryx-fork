@@ -9,18 +9,18 @@ jobs:
   measure:
     name: measure big
     runs-on: [self-hosted, openci-ferryx-big]
-    timeout-minutes: 58
+    timeout-minutes: 47
     env:
       CMAKE_POLICY_VERSION_MINIMUM: '3.5'
       CARGO_BUILD_JOBS: '4'
       NO_PROXY: localhost,127.0.0.1,::1
-      no_proxy: localhost,127.0.0.1,::1
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
     steps:
       - name: Base tools
         run: |
+          echo 'no_proxy=localhost,127.0.0.1,::1' >> "$GITHUB_ENV"
           cat /etc/os-release | head -3; nproc; free -m; df -h /
           sudo -n --preserve-env=http_proxy,https_proxy,HTTP_PROXY,HTTPS_PROXY,DEBIAN_FRONTEND sh -c 'apt-get update -q && apt-get install -y -q --no-install-recommends git unzip xz-utils curl ca-certificates python3'
       - uses: actions/checkout@v4
@@ -104,13 +104,6 @@ jobs:
           bun install --cwd ui --frozen-lockfile || bun install --cwd ui
           bun run --cwd ui build
           bun scripts/fetch-ffmpeg.mjs --target x86_64-unknown-linux-gnu
-      - name: UI tests
-        id: ui
-        continue-on-error: true
-        run: |
-          echo ui-test > "$RUNNER_TEMP/m/phase"
-          set -o pipefail
-          bun run --cwd ui test 2>&1 | tee "$RUNNER_TEMP/m/ui.log"
       - name: Compile tests
         run: |
           echo cargo-compile > "$RUNNER_TEMP/m/phase"
@@ -182,6 +175,13 @@ jobs:
         run: |
           echo seam > "$RUNNER_TEMP/m/phase"
           bun run --cwd ui src/remote/gridFrameSeam.check.ts
+      - name: UI tests
+        id: ui
+        continue-on-error: true
+        run: |
+          echo ui-test > "$RUNNER_TEMP/m/phase"
+          set -o pipefail
+          bun run --cwd ui test 2>&1 | tee "$RUNNER_TEMP/m/ui.log"
       - name: Summary
         if: always()
         run: |
