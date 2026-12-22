@@ -1,0 +1,7 @@
+J 2026-12-22T04:57:32+00:00 runnervmee2he outbound-proxy[2143]: {"time":"2026-12-22T04:57:32.698417919Z","level":"INFO","msg":"tunnel established","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":49574,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.established","path":"controlled","upstream":{"IP":"20.169.109.162","Port":443,"Zone":""}}
+J 2026-12-22T04:57:33+00:00 runnervmee2he systemd[1]: Starting logrotate.service - Rotate log files...
+J 2026-12-22T04:57:33+00:00 runnervmee2he outbound-proxy[2143]: {"time":"2026-12-22T04:57:33.92071444Z","level":"INFO","msg":"tunnel closed","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":49574,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.closed","path":"controlled","duration_ms":1301,"idle_ms":0,"close_reason":"peer_closed"}
+J 2026-12-22T04:57:33+00:00 runnervmee2he systemd[1]: logrotate.service: Deactivated successfully.
+J 2026-12-22T04:57:33+00:00 runnervmee2he systemd[1]: Finished logrotate.service - Rotate log files.
+S 04:58:02 used=14388 avail=1595 swap=374 disk_used=74214 disk_free=73582 max_used=14388 max_swap=2557 max_disk=75303 psi_full10=0.00 | rustc:ferryx_lib:test=14323
+S 04:58:08 used=14486 avail=1497 swap=374 disk_used=74214 disk_free=73582 max_used=14486 max_swap=2557 max_disk=75303 psi_full10=0.00 | rustc:ferryx_lib:test=14359
