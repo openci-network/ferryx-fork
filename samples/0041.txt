@@ -1,0 +1,2 @@
+S 05:40:47 used=8374 avail=7609 swap=0 disk_used=72113 disk_free=75683 max_used=9047 max_swap=0 max_disk=72113 psi_full10=0.00 | rustc:ferryx_lib=7797 cargo=229
+S 05:41:17 used=9060 avail=6923 swap=0 disk_used=72306 disk_free=75491 max_used=9060 max_swap=0 max_disk=72306 psi_full10=0.00 | rustc:ferryx_lib=8623 cargo=229
