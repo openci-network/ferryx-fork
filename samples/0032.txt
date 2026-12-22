@@ -1,0 +1,22 @@
+J 2026-12-22T04:40:12+00:00 runnervmee2he outbound-proxy[1880]: {"time":"2026-12-22T04:40:12.297861412Z","level":"INFO","msg":"tunnel established","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":39584,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.established","path":"controlled","upstream":{"IP":"20.172.24.162","Port":443,"Zone":""}}
+J 2026-12-22T04:40:13+00:00 runnervmee2he outbound-proxy[1880]: {"time":"2026-12-22T04:40:13.85663563Z","level":"INFO","msg":"tunnel closed","host":"api.github.com","remote_addr":{"IP":"127.0.0.1","Port":39584,"Zone":""},"sni":"api.github.com","sni_present":true,"event":"tunnel.closed","path":"controlled","duration_ms":1567,"idle_ms":0,"close_reason":"peer_closed"}
+S 04:40:14 used=1178 avail=14805 swap=204 disk_used=75692 disk_free=72105 max_used=14745 max_swap=244 max_disk=75692 psi_full10=0.00 | ferryx_lib-ed9b=259
+J 2026-12-22T04:40:24+00:00 runnervmee2he systemd[1]: Starting fstrim.service - Discard unused blocks on filesystems from /etc/fstab...
+J 2026-12-22T04:40:28+00:00 runnervmee2he fstrim[58227]: /boot/efi: 98.1 MiB (102828032 bytes) trimmed on /dev/nvme0n1p15
+J 2026-12-22T04:40:28+00:00 runnervmee2he fstrim[58227]: /boot: 902.5 MiB (946307072 bytes) trimmed on /dev/nvme0n1p13
+J 2026-12-22T04:40:28+00:00 runnervmee2he fstrim[58227]: /: 70.1 GiB (75305496576 bytes) trimmed on /dev/nvme0n1p1
+J 2026-12-22T04:40:28+00:00 runnervmee2he systemd[1]: fstrim.service: Deactivated successfully.
+J 2026-12-22T04:40:28+00:00 runnervmee2he systemd[1]: Finished fstrim.service - Discard unused blocks on filesystems from /etc/fstab.
+S 04:40:44 used=1223 avail=14760 swap=204 disk_used=75692 disk_free=72104 max_used=14745 max_swap=244 max_disk=76350 psi_full10=0.00 | ferryx_lib-ed9b=305
+J 2026-12-22T04:40:52+00:00 runnervmee2he powershell[59125]: (7.6.11:1:80) [Perftrack_ConsoleStartupStart:PowershellConsoleStartup.WinStart.Informational] PowerShell console is starting up
+J 2026-12-22T04:40:52+00:00 runnervmee2he powershell[59125]: (7.6.11:B:80) [NamedPipeIPC_ServerListenerStarted:NamedPipe.Open.Informational] PowerShell has started an IPC listening thread on process: 59125 in AppDomain: None.
+J 2026-12-22T04:40:52+00:00 runnervmee2he powershell[59125]: (7.6.11:1:80) [Perftrack_ConsoleStartupStop:PowershellConsoleStartup.WinStop.Informational] PowerShell console is ready for user input
+J 2026-12-22T04:40:54+00:00 runnervmee2he powershell[59183]: (7.6.11:1:80) [Perftrack_ConsoleStartupStart:PowershellConsoleStartup.WinStart.Informational] PowerShell console is starting up
+J 2026-12-22T04:40:54+00:00 runnervmee2he powershell[59183]: (7.6.11:C:80) [NamedPipeIPC_ServerListenerStarted:NamedPipe.Open.Informational] PowerShell has started an IPC listening thread on process: 59183 in AppDomain: None.
+J 2026-12-22T04:40:54+00:00 runnervmee2he powershell[59183]: (7.6.11:1:80) [Perftrack_ConsoleStartupStop:PowershellConsoleStartup.WinStop.Informational] PowerShell console is ready for user input
+J 2026-12-22T04:40:59+00:00 runnervmee2he powershell[60020]: (7.6.11:1:80) [Perftrack_ConsoleStartupStart:PowershellConsoleStartup.WinStart.Informational] PowerShell console is starting up
+J 2026-12-22T04:40:59+00:00 runnervmee2he powershell[60020]: (7.6.11:C:80) [NamedPipeIPC_ServerListenerStarted:NamedPipe.Open.Informational] PowerShell has started an IPC listening thread on process: 60020 in AppDomain: None.
+J 2026-12-22T04:40:59+00:00 runnervmee2he powershell[60020]: (7.6.11:1:80) [Perftrack_ConsoleStartupStop:PowershellConsoleStartup.WinStop.Informational] PowerShell console is ready for user input
+J 2026-12-22T04:41:06+00:00 runnervmee2he powershell[60638]: (7.6.11:1:80) [Perftrack_ConsoleStartupStart:PowershellConsoleStartup.WinStart.Informational] PowerShell console is starting up
+J 2026-12-22T04:41:06+00:00 runnervmee2he powershell[60638]: (7.6.11:C:80) [NamedPipeIPC_ServerListenerStarted:NamedPipe.Open.Informational] PowerShell has started an IPC listening thread on process: 60638 in AppDomain: None.
+J 2026-12-22T04:41:06+00:00 runnervmee2he powershell[60638]: (7.6.11:1:80) [Perftrack_ConsoleStartupStop:PowershellConsoleStartup.WinStop.Informational] PowerShell console is ready for user input
