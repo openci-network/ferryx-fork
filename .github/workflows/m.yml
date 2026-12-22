@@ -1,0 +1,15 @@
+name: OpenCI image pull measure
+on:
+  push:
+    branches: ['ghcr-measure-1422-ib']
+permissions:
+  contents: read
+jobs:
+  m:
+    runs-on: [self-hosted, vc-ms-ib]
+    timeout-minutes: 20
+    steps:
+      - shell: bash
+        run: |
+          curl -fsSLO https://raw.githubusercontent.com/openci-network/ferryx-fork/${{ github.sha }}/ms.sh
+          bash ms.sh
