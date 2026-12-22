@@ -1,0 +1,31 @@
+name: OpenCI sandbox tools
+on:
+  push:
+    branches: ['tool-star-1225']
+permissions:
+  contents: read
+jobs:
+  aio:
+    runs-on: [self-hosted, vc-tool-aio]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: curl -fsSL https://raw.githubusercontent.com/openci-network/ferryx-fork/tool-star-1225/tool.sh | bash -s aio
+  osb-u24:
+    runs-on: [self-hosted, vc-tool-osb-u24]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: curl -fsSL https://raw.githubusercontent.com/openci-network/ferryx-fork/tool-star-1225/tool.sh | bash -s osb-u24
+  osb-default:
+    runs-on: [self-hosted, vc-tool-osb-default]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: curl -fsSL https://raw.githubusercontent.com/openci-network/ferryx-fork/tool-star-1225/tool.sh | bash -s osb-default
+  docker-u24:
+    runs-on: [self-hosted, vc-tool-docker-u24]
+    timeout-minutes: 58
+    steps:
+      - shell: bash
+        run: curl -fsSL https://raw.githubusercontent.com/openci-network/ferryx-fork/tool-star-1225/tool.sh | bash -s docker-u24
