@@ -1,0 +1,2 @@
+S 05:22:47 used=2364 avail=13619 swap=0 disk_used=67557 disk_free=80240 max_used=5360 max_swap=0 max_disk=67557 psi_full10=0.00 | zig=630 cargo=625
+S 05:23:17 used=1826 avail=14157 swap=0 disk_used=67666 disk_free=80131 max_used=5360 max_swap=0 max_disk=67666 psi_full10=0.00 | cargo=625 rustc:tauri_plugin_notification=295
