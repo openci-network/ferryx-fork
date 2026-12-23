@@ -1,0 +1,33 @@
+name: sp-order-check
+'on':
+  push:
+    branches:
+    - openci-order-check
+permissions:
+  contents: read
+jobs:
+  order:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        n:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+    steps:
+    - uses: actions/checkout@v4
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: latest
+    - run: 'bun install --frozen-lockfile || bun install
+
+        bun test scripts/release-macos-remote.test.mjs -t ''compiles on the build
+        host and brings back only unsigned'''
