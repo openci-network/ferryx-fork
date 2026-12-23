@@ -15,19 +15,25 @@ jobs:
         n:
         - 1
         - 2
-        - 3
-        - 4
-        - 5
-        - 6
-        - 7
-        - 8
     steps:
     - uses: actions/checkout@v4
     - name: Setup Bun
       uses: oven-sh/setup-bun@v2
       with:
         bun-version: latest
-    - run: 'bun install --frozen-lockfile || bun install
+    - run: bun install --frozen-lockfile || bun install
+    - run: 'one(){ TMPDIR=$1 bun test scripts/release-macos-remote.test.mjs -t ''compiles
+        on the build host and brings back only unsigned'' >/dev/null 2>&1 && echo
+        pass || echo fail; }
 
-        bun test scripts/release-macos-remote.test.mjs -t ''compiles on the build
-        host and brings back only unsigned'''
+        for d in /tmp /dev/shm; do echo "RESULT $d $(stat -f -c %T $d) $(one $d) $(one
+        $d)"; m=$(mktemp -d -p $d); for f in ssh-0.args ssh-0.stdin scp-2.args scp-3.args;
+        do echo x > $m/$f; done; echo "RESULT order $d: $(ls -U $m | tr ''\n'' ''
+        '')"; done
+
+        dev=$(findmnt -no SOURCE -T /tmp); echo "RESULT seed $(sudo tune2fs -l $dev
+        | grep -i ''hash seed'')"
+
+        for k in 1 2 3 4 5 6 7 8; do truncate -s 64M /tmp/i$k.img; mkfs.ext4 -q /tmp/i$k.img;
+        sudo mkdir -p /mnt/k$k; sudo mount -o loop /tmp/i$k.img /mnt/k$k; sudo chmod
+        1777 /mnt/k$k; echo "RESULT fresh $k $(one /mnt/k$k) $(one /mnt/k$k)"; done'
