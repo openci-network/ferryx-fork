@@ -1,0 +1,72 @@
+name: openci-split
+'on':
+  push:
+    branches:
+    - openci-split-vm1
+permissions:
+  contents: read
+jobs:
+  all:
+    name: all
+    runs-on: split-vm
+    timeout-minutes: 50
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: latest
+    - name: Install minisign (release provenance contracts)
+      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends minisign
+    - name: Install dependencies
+      run: 'bun install --frozen-lockfile || bun install
+
+        bun install --cwd ui --frozen-lockfile || bun install --cwd ui
+
+        bun install --cwd site --frozen-lockfile || bun install --cwd site
+
+        '
+    - name: Verify release workflow policy
+      run: bun scripts/release-workflow-policy.mjs
+    - name: Verify native terminal thread policy
+      run: bun scripts/native-terminal-thread-policy.mjs
+    - name: Test native terminal thread policy gate
+      run: bun test scripts/native-terminal-thread-policy.test.mjs
+    - name: Build Frontend UI
+      run: bun run --cwd ui build
+    - name: Test Frontend UI
+      if: ${{ !cancelled() }}
+      run: 'mkdir -p "$RUNNER_TEMP/split"
+
+        bun run --cwd ui test --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/split/ui.json"'
+    - name: Install Playwright Chrome for landing-site geometry
+      run: 'mkdir -p "$RUNNER_TEMP/pw"
+
+        cd "$RUNNER_TEMP/pw"
+
+        printf ''{ "name": "pw-scratch", "private": true }\n'' > package.json
+
+        bun add playwright@1.55.1
+
+        bunx playwright install --with-deps chrome
+
+        echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+
+        '
+    - name: Test Landing Site
+      if: ${{ !cancelled() }}
+      run: 'mkdir -p "$RUNNER_TEMP/split"
+
+        bun test --cwd site --reporter=junit --reporter-outfile="$RUNNER_TEMP/split/site.xml"'
+    - name: Test Release and Packaging Scripts
+      if: ${{ !cancelled() }}
+      run: "mkdir -p \"$RUNNER_TEMP/split\"\nbun test scripts/ \\\n  --path-ignore-patterns '**/fixture-pty-child.contract.test.mjs' \\\n  --path-ignore-patterns '**/native-configured-adapters.contract.test.mjs' \\\n  --path-ignore-patterns '**/native-forwarding-transport.contract.test.mjs' \\\n  --path-ignore-patterns '**/session-recovery-consistency.test.mjs' \\\n  --path-ignore-patterns '**/session-recovery-native.contract.test.mjs' \\\n  --path-ignore-patterns '**/session-recovery-provisioned.test.mjs' \\\n  --timeout 60000 --reporter=junit --reporter-outfile=\"$RUNNER_TEMP/split/scripts.xml\""
+      timeout-minutes: 20
+    - uses: actions/upload-artifact@v4
+      if: ${{ always() }}
+      with:
+        name: all
+        path: ${{ runner.temp }}/split
