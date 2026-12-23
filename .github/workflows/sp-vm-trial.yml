@@ -1,0 +1,394 @@
+name: sp-vm-trial
+'on':
+  push:
+    branches:
+    - openci-vm-trial
+permissions:
+  contents: read
+jobs:
+  ui-check_vm:
+    name: ui-check vm
+    runs-on: sp-vm-trial
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: latest
+    - name: Install minisign (release provenance contracts)
+      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends minisign
+    - name: Install dependencies
+      run: 'bun install --frozen-lockfile || bun install
+
+        bun install --cwd ui --frozen-lockfile || bun install --cwd ui
+
+        bun install --cwd site --frozen-lockfile || bun install --cwd site
+
+        '
+    - name: Verify release workflow policy
+      run: bun scripts/release-workflow-policy.mjs
+    - name: Verify native terminal thread policy
+      run: bun scripts/native-terminal-thread-policy.mjs
+    - name: Test native terminal thread policy gate
+      run: bun test scripts/native-terminal-thread-policy.test.mjs
+    - name: Build Frontend UI
+      run: bun run --cwd ui build
+    - name: Test Frontend UI
+      run: bun run --cwd ui test
+    - name: Install Playwright Chrome for landing-site geometry
+      run: 'mkdir -p "$RUNNER_TEMP/pw"
+
+        cd "$RUNNER_TEMP/pw"
+
+        printf ''{ "name": "pw-scratch", "private": true }\n'' > package.json
+
+        bun add playwright@1.55.1
+
+        bunx playwright install --with-deps chrome
+
+        echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+
+        '
+    - name: Test Landing Site
+      run: bun test --cwd site
+    - name: Test Release and Packaging Scripts
+      timeout-minutes: 20
+      run: "bun test scripts/ \\\n  --path-ignore-patterns '**/fixture-pty-child.contract.test.mjs' \\\n  --path-ignore-patterns '**/native-configured-adapters.contract.test.mjs' \\\n  --path-ignore-patterns '**/native-forwarding-transport.contract.test.mjs' \\\n  --path-ignore-patterns '**/session-recovery-consistency.test.mjs' \\\n  --path-ignore-patterns '**/session-recovery-native.contract.test.mjs' \\\n  --path-ignore-patterns '**/session-recovery-provisioned.test.mjs' \\\n  --timeout 60000\n"
+    env: {}
+    timeout-minutes: 50
+  ui-check_gh:
+    name: ui-check gh
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: latest
+    - name: Install minisign (release provenance contracts)
+      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends minisign
+    - name: Install dependencies
+      run: 'bun install --frozen-lockfile || bun install
+
+        bun install --cwd ui --frozen-lockfile || bun install --cwd ui
+
+        bun install --cwd site --frozen-lockfile || bun install --cwd site
+
+        '
+    - name: Verify release workflow policy
+      run: bun scripts/release-workflow-policy.mjs
+    - name: Verify native terminal thread policy
+      run: bun scripts/native-terminal-thread-policy.mjs
+    - name: Test native terminal thread policy gate
+      run: bun test scripts/native-terminal-thread-policy.test.mjs
+    - name: Build Frontend UI
+      run: bun run --cwd ui build
+    - name: Test Frontend UI
+      run: bun run --cwd ui test
+    - name: Install Playwright Chrome for landing-site geometry
+      run: 'mkdir -p "$RUNNER_TEMP/pw"
+
+        cd "$RUNNER_TEMP/pw"
+
+        printf ''{ "name": "pw-scratch", "private": true }\n'' > package.json
+
+        bun add playwright@1.55.1
+
+        bunx playwright install --with-deps chrome
+
+        echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+
+        '
+    - name: Test Landing Site
+      run: bun test --cwd site
+    - name: Test Release and Packaging Scripts
+      timeout-minutes: 20
+      run: "bun test scripts/ \\\n  --path-ignore-patterns '**/fixture-pty-child.contract.test.mjs' \\\n  --path-ignore-patterns '**/native-configured-adapters.contract.test.mjs' \\\n  --path-ignore-patterns '**/native-forwarding-transport.contract.test.mjs' \\\n  --path-ignore-patterns '**/session-recovery-consistency.test.mjs' \\\n  --path-ignore-patterns '**/session-recovery-native.contract.test.mjs' \\\n  --path-ignore-patterns '**/session-recovery-provisioned.test.mjs' \\\n  --timeout 60000\n"
+    env: {}
+    timeout-minutes: 50
+  verify-tla-specs_vm:
+    name: verify-tla-specs vm
+    runs-on: sp-vm-trial
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+    - name: Setup Java 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: latest
+    - name: Setup Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+    - name: Cache Rust dependencies
+      uses: swatinem/rust-cache@v2
+      with:
+        workspaces: ./crates/ferryx-core -> target
+    - name: Run TLC runner self-tests
+      run: bun test specs/tests/run-tlc.test.mjs
+    - name: Check all TLA+ model specs
+      run: bun scripts/run-tlc.mjs --all
+    - name: Export Rust NDJSON traces
+      env:
+        FERRYX_TRACE_OUT_DIR: /tmp/ferryx-traces
+      run: cargo test --manifest-path crates/ferryx-core/Cargo.toml -- trace_export
+    - name: Validate positive NDJSON traces against TLA+ trace specs
+      run: 'bun scripts/run-tlc.mjs --trace DaemonHandoverTrace /tmp/ferryx-traces/handover_happy_commit.ndjson
+
+        bun scripts/run-tlc.mjs --trace DaemonHandoverTrace /tmp/ferryx-traces/handover_rollback.ndjson
+
+        bun scripts/run-tlc.mjs --trace SessionReplayGapTrace /tmp/ferryx-traces/session_replay_gap.valid.ndjson
+
+        bun scripts/run-tlc.mjs --trace AgentStateTrace /tmp/ferryx-traces/agent_state.valid.ndjson
+
+        bun scripts/run-tlc.mjs --trace RemoteDesktopLockTrace /tmp/ferryx-traces/remote_desktop_lock.valid.ndjson
+
+        '
+    - name: Verify negative NDJSON traces are rejected
+      run: "set -u\nfor pair in \\\n  \"DaemonHandoverTrace:/tmp/ferryx-traces/invalid_active_to_retired.ndjson\" \\\n  \"SessionReplayGapTrace:/tmp/ferryx-traces/session_replay_gap.negative.ndjson\" \\\n  \"AgentStateTrace:/tmp/ferryx-traces/agent_state.negative.ndjson\" \\\n  \"RemoteDesktopLockTrace:/tmp/ferryx-traces/remote_desktop_lock.negative.ndjson\"; do\n  spec=\"${pair%%:*}\"\n  trace=\"${pair#*:}\"\n  echo \"Expecting rejection: ${spec} <- ${trace}\"\n  if bun scripts/run-tlc.mjs --trace \"$spec\" \"$trace\"; then\n    echo \"ERROR: negative trace unexpectedly passed: ${spec} <- ${trace}\" >&2\n    exit 1\n  fi\ndone\necho \"All 4 negative traces rejected as expected.\"\n"
+    env: {}
+    timeout-minutes: 50
+  verify-tla-specs_gh:
+    name: verify-tla-specs gh
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+    - name: Setup Java 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: latest
+    - name: Setup Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+    - name: Cache Rust dependencies
+      uses: swatinem/rust-cache@v2
+      with:
+        workspaces: ./crates/ferryx-core -> target
+    - name: Run TLC runner self-tests
+      run: bun test specs/tests/run-tlc.test.mjs
+    - name: Check all TLA+ model specs
+      run: bun scripts/run-tlc.mjs --all
+    - name: Export Rust NDJSON traces
+      env:
+        FERRYX_TRACE_OUT_DIR: /tmp/ferryx-traces
+      run: cargo test --manifest-path crates/ferryx-core/Cargo.toml -- trace_export
+    - name: Validate positive NDJSON traces against TLA+ trace specs
+      run: 'bun scripts/run-tlc.mjs --trace DaemonHandoverTrace /tmp/ferryx-traces/handover_happy_commit.ndjson
+
+        bun scripts/run-tlc.mjs --trace DaemonHandoverTrace /tmp/ferryx-traces/handover_rollback.ndjson
+
+        bun scripts/run-tlc.mjs --trace SessionReplayGapTrace /tmp/ferryx-traces/session_replay_gap.valid.ndjson
+
+        bun scripts/run-tlc.mjs --trace AgentStateTrace /tmp/ferryx-traces/agent_state.valid.ndjson
+
+        bun scripts/run-tlc.mjs --trace RemoteDesktopLockTrace /tmp/ferryx-traces/remote_desktop_lock.valid.ndjson
+
+        '
+    - name: Verify negative NDJSON traces are rejected
+      run: "set -u\nfor pair in \\\n  \"DaemonHandoverTrace:/tmp/ferryx-traces/invalid_active_to_retired.ndjson\" \\\n  \"SessionReplayGapTrace:/tmp/ferryx-traces/session_replay_gap.negative.ndjson\" \\\n  \"AgentStateTrace:/tmp/ferryx-traces/agent_state.negative.ndjson\" \\\n  \"RemoteDesktopLockTrace:/tmp/ferryx-traces/remote_desktop_lock.negative.ndjson\"; do\n  spec=\"${pair%%:*}\"\n  trace=\"${pair#*:}\"\n  echo \"Expecting rejection: ${spec} <- ${trace}\"\n  if bun scripts/run-tlc.mjs --trace \"$spec\" \"$trace\"; then\n    echo \"ERROR: negative trace unexpectedly passed: ${spec} <- ${trace}\" >&2\n    exit 1\n  fi\ndone\necho \"All 4 negative traces rejected as expected.\"\n"
+    env: {}
+    timeout-minutes: 50
+  verify-kani-core_vm:
+    name: verify-kani-core vm
+    runs-on: sp-vm-trial
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: latest
+    - name: Setup Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+    - name: Cache Rust dependencies
+      uses: swatinem/rust-cache@v2
+      with:
+        workspaces: ./crates/ferryx-core -> target
+    - name: Cache Kani installation
+      id: cache-kani
+      uses: actions/cache@v4
+      with:
+        path: '~/.kani
+
+          ~/.cargo/bin/cargo-kani
+
+          ~/.cargo/bin/kani
+
+          '
+        key: kani-0.68.0-${{ runner.os }}-${{ runner.arch }}
+    - name: Install Kani 0.68.0
+      if: steps.cache-kani.outputs.cache-hit != 'true'
+      run: 'cargo install --locked kani-verifier --version 0.68.0
+
+        cargo kani setup
+
+        '
+    - name: Run Kani proofs
+      run: bun scripts/run-kani.mjs
+    env: {}
+    timeout-minutes: 50
+  verify-kani-core_gh:
+    name: verify-kani-core gh
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: latest
+    - name: Setup Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+    - name: Cache Rust dependencies
+      uses: swatinem/rust-cache@v2
+      with:
+        workspaces: ./crates/ferryx-core -> target
+    - name: Cache Kani installation
+      id: cache-kani
+      uses: actions/cache@v4
+      with:
+        path: '~/.kani
+
+          ~/.cargo/bin/cargo-kani
+
+          ~/.cargo/bin/kani
+
+          '
+        key: kani-0.68.0-${{ runner.os }}-${{ runner.arch }}
+    - name: Install Kani 0.68.0
+      if: steps.cache-kani.outputs.cache-hit != 'true'
+      run: 'cargo install --locked kani-verifier --version 0.68.0
+
+        cargo kani setup
+
+        '
+    - name: Run Kani proofs
+      run: bun scripts/run-kani.mjs
+    env: {}
+    timeout-minutes: 50
+  configuration_vm:
+    runs-on: sp-vm-trial
+    timeout-minutes: 5
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Test offline renderer and shell smoke command
+      run: python3 -m unittest discover -s infra/buildbarn -p 'test_*.py' -v
+    - name: Render standalone profile without contacting hosts
+      run: python3 infra/buildbarn/configure.py --profile infra/buildbarn/profile.example.json --output "$RUNNER_TEMP/buildbarn-config"
+    - name: Render optional inventory adapter
+      run: python3 infra/buildbarn/configure.py --hosts infra/buildbarn/hosts.example --profile infra/buildbarn/profile.example.json --output "$RUNNER_TEMP/buildbarn-config-inventory"
+    env: {}
+    name: configuration vm
+  configuration_gh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Test offline renderer and shell smoke command
+      run: python3 -m unittest discover -s infra/buildbarn -p 'test_*.py' -v
+    - name: Render standalone profile without contacting hosts
+      run: python3 infra/buildbarn/configure.py --profile infra/buildbarn/profile.example.json --output "$RUNNER_TEMP/buildbarn-config"
+    - name: Render optional inventory adapter
+      run: python3 infra/buildbarn/configure.py --hosts infra/buildbarn/hosts.example --profile infra/buildbarn/profile.example.json --output "$RUNNER_TEMP/buildbarn-config-inventory"
+    env: {}
+    name: configuration gh
+  loopback-runtime_vm:
+    runs-on: sp-vm-trial
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: buildbarn/bb-storage
+        ref: ca3d8b49a5af52eb02ed473dd689d19b949c9e41
+        path: .runtime-sources/bb-storage
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: buildbarn/bb-remote-execution
+        ref: c9ba98cf52456c400278f45a9679635daa40dcd2
+        path: .runtime-sources/bb-remote-execution
+        persist-credentials: false
+    - name: Fetch checksum-pinned official Bazel
+      shell: bash
+      run: "set -euo pipefail\nbazel=\"$RUNNER_TEMP/bazel\"\ncurl --fail --location --retry 3 --max-time 120 \\\n  https://github.com/bazelbuild/bazel/releases/download/9.1.0/bazel-9.1.0-linux-x86_64 -o \"$bazel\"\necho \"a667454f3f4f8878df8199136b82c199f6ada8477b337fae3b1ef854f01e4e2f  $bazel\" | sha256sum --check -\nchmod 755 \"$bazel\"\n"
+    - name: Build pinned official Buildbarn Bazel targets
+      timeout-minutes: 30
+      shell: bash
+      run: "set -euo pipefail\nbin=\"$RUNNER_TEMP/buildbarn-bin\"\nevidence=\"$RUNNER_TEMP/buildbarn-runtime-evidence\"\nmkdir -p \"$bin\" \"$evidence\"\n# Upstream Bazel MODULE files apply required dependency patches that\n# plain go build omits. Use both root modules without modifying either.\nbuild_binaries() (\n  source=\"$1\"\n  shift\n  cd \"$source\"\n  test \"$(cat .bazelversion)\" = 9.1.0\n  bazel=\"$RUNNER_TEMP/bazel\"\n  targets=()\n  for name in \"$@\"; do targets+=(\"//cmd/$name:$name\"); done\n  \"$bazel\" --batch build --jobs=2 \"${targets[@]}\"\n  for name in \"$@\"; do\n    output=\"$(\"$bazel\" --batch cquery --output=files \"//cmd/$name:$name\")\"\n    test -f \"$output\"\n    install -m 755 \"$output\" \"$bin/$name\"\n  done\n)\nbuild_binaries .runtime-sources/bb-storage bb_storage 2>&1 | tee \"$evidence/build-storage.log\"\nbuild_binaries .runtime-sources/bb-remote-execution bb_scheduler bb_runner bb_worker 2>&1 | tee \"$evidence/build-execution.log\"\n"
+    - name: Fetch checksum-pinned official Buck2 release
+      shell: bash
+      run: "set -euo pipefail\narchive=\"$RUNNER_TEMP/buck2.zst\"\ncurl --fail --location --retry 3 --max-time 120 \\\n  https://github.com/meta/buck2/releases/download/2026-11-01/buck2-x86_64-unknown-linux-gnu.zst -o \"$archive\"\necho \"a2f7830c240c682c32826ae0b30bf8864d264e866475abaafcc0857d8133cd53  $archive\" | sha256sum --check -\nzstd --decompress --stdout \"$archive\" > \"$RUNNER_TEMP/buildbarn-bin/buck2\"\nchmod 755 \"$RUNNER_TEMP/buildbarn-bin/buck2\"\n"
+    - name: Test generated configuration with real remote-only actions
+      timeout-minutes: 10
+      run: python3 infra/buildbarn/runtime_smoke.py --bin-dir "$RUNNER_TEMP/buildbarn-bin" --evidence "$RUNNER_TEMP/buildbarn-runtime-evidence"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: buildbarn-runtime-evidence-vm
+        path: ${{ runner.temp }}/buildbarn-runtime-evidence
+        if-no-files-found: warn
+        retention-days: 7
+    env: {}
+    name: loopback-runtime vm
+  loopback-runtime_gh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: buildbarn/bb-storage
+        ref: ca3d8b49a5af52eb02ed473dd689d19b949c9e41
+        path: .runtime-sources/bb-storage
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: buildbarn/bb-remote-execution
+        ref: c9ba98cf52456c400278f45a9679635daa40dcd2
+        path: .runtime-sources/bb-remote-execution
+        persist-credentials: false
+    - name: Fetch checksum-pinned official Bazel
+      shell: bash
+      run: "set -euo pipefail\nbazel=\"$RUNNER_TEMP/bazel\"\ncurl --fail --location --retry 3 --max-time 120 \\\n  https://github.com/bazelbuild/bazel/releases/download/9.1.0/bazel-9.1.0-linux-x86_64 -o \"$bazel\"\necho \"a667454f3f4f8878df8199136b82c199f6ada8477b337fae3b1ef854f01e4e2f  $bazel\" | sha256sum --check -\nchmod 755 \"$bazel\"\n"
+    - name: Build pinned official Buildbarn Bazel targets
+      timeout-minutes: 30
+      shell: bash
+      run: "set -euo pipefail\nbin=\"$RUNNER_TEMP/buildbarn-bin\"\nevidence=\"$RUNNER_TEMP/buildbarn-runtime-evidence\"\nmkdir -p \"$bin\" \"$evidence\"\n# Upstream Bazel MODULE files apply required dependency patches that\n# plain go build omits. Use both root modules without modifying either.\nbuild_binaries() (\n  source=\"$1\"\n  shift\n  cd \"$source\"\n  test \"$(cat .bazelversion)\" = 9.1.0\n  bazel=\"$RUNNER_TEMP/bazel\"\n  targets=()\n  for name in \"$@\"; do targets+=(\"//cmd/$name:$name\"); done\n  \"$bazel\" --batch build --jobs=2 \"${targets[@]}\"\n  for name in \"$@\"; do\n    output=\"$(\"$bazel\" --batch cquery --output=files \"//cmd/$name:$name\")\"\n    test -f \"$output\"\n    install -m 755 \"$output\" \"$bin/$name\"\n  done\n)\nbuild_binaries .runtime-sources/bb-storage bb_storage 2>&1 | tee \"$evidence/build-storage.log\"\nbuild_binaries .runtime-sources/bb-remote-execution bb_scheduler bb_runner bb_worker 2>&1 | tee \"$evidence/build-execution.log\"\n"
+    - name: Fetch checksum-pinned official Buck2 release
+      shell: bash
+      run: "set -euo pipefail\narchive=\"$RUNNER_TEMP/buck2.zst\"\ncurl --fail --location --retry 3 --max-time 120 \\\n  https://github.com/meta/buck2/releases/download/2026-11-01/buck2-x86_64-unknown-linux-gnu.zst -o \"$archive\"\necho \"a2f7830c240c682c32826ae0b30bf8864d264e866475abaafcc0857d8133cd53  $archive\" | sha256sum --check -\nzstd --decompress --stdout \"$archive\" > \"$RUNNER_TEMP/buildbarn-bin/buck2\"\nchmod 755 \"$RUNNER_TEMP/buildbarn-bin/buck2\"\n"
+    - name: Test generated configuration with real remote-only actions
+      timeout-minutes: 10
+      run: python3 infra/buildbarn/runtime_smoke.py --bin-dir "$RUNNER_TEMP/buildbarn-bin" --evidence "$RUNNER_TEMP/buildbarn-runtime-evidence"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: buildbarn-runtime-evidence-gh
+        path: ${{ runner.temp }}/buildbarn-runtime-evidence
+        if-no-files-found: warn
+        retention-days: 7
+    env: {}
+    name: loopback-runtime gh
